@@ -85,6 +85,7 @@ export default {
     let frequents = [];         // la mémoire des achats
     let prenoms = new Map();    // compte → prénom affiché
     let idEnEdition = null;     // article en cours de modification
+    let idOuvert = null;        // article glissé vers la gauche (boutons visibles)
     let rayonChoisiALaMain = false;
 
     // ---------- Formulaire d'ajout ------------------------------
@@ -95,7 +96,7 @@ export default {
     });
     const champQuantite = h('input', {
       type: 'text', id: 'courses-quantite', maxlength: 40, autocomplete: 'off',
-      enterkeyhint: 'done', placeholder: 'Ex. : 2, 500 g',
+      enterkeyhint: 'done', placeholder: '2, 500 g',
     });
     const choixRayon = choixDesRayons(RAYON_PAR_DEFAUT);
     choixRayon.id = 'courses-rayon';
@@ -143,7 +144,7 @@ export default {
         champNom,
         zoneSuggestions,
         h('div', { class: 'courses-ligne' },
-          h('div', {}, h('label', { for: 'courses-quantite' }, 'Quantité (facultatif)'), champQuantite),
+          h('div', {}, h('label', { for: 'courses-quantite' }, 'Quantité'), champQuantite),
           h('div', {}, h('label', { for: 'courses-rayon' }, 'Rayon'), choixRayon)
         ),
         boutonAjouter
@@ -274,6 +275,7 @@ export default {
     // ---------- Affichage de la liste ---------------------------
     function afficherListe() {
       vider(zoneListe);
+      if (idOuvert && !articles.some((a) => a.id === idOuvert)) idOuvert = null;
       if (!articles.length) {
         zoneListe.append(h('p', { class: 'vide' }, 'La liste est vide. Ajoute un premier article ci-dessus 🛒'));
         return;
@@ -313,40 +315,129 @@ export default {
           )
         );
       }
+
+      zoneListe.append(
+        h('p', { class: 'petit centre courses-astuce' },
+          'Astuce : fais glisser un article vers la gauche pour le modifier ou le supprimer.')
+      );
+    }
+
+    // Largeur des boutons qui apparaissent en glissant (en pixels).
+    // Doit correspondre à la largeur dans style.css (2 × 86 px).
+    const LARGEUR_ACTIONS = 172;
+
+    function fermerLigneOuverte() {
+      if (!idOuvert) return false;
+      idOuvert = null;
+      for (const li of zoneListe.querySelectorAll('.courses-article.ouvert')) li.classList.remove('ouvert');
+      return true;
+    }
+
+    async function supprimer(article) {
+      const { error } = await supabase.from('articles_courses').delete().eq('id', article.id);
+      if (error) return message(error.message, 'erreur');
+      idOuvert = null;
+      message(`« ${article.nom} » supprimé`, 'succes');
+      await recharger();
     }
 
     function ligneArticle(article) {
       const auteur = prenoms.get(article.cree_par);
-      const li = h('li', { class: article.coche ? 'courses-article coche' : 'courses-article' });
-      li.append(
+      const classes = ['courses-article'];
+      if (article.coche) classes.push('coche');
+      if (idOuvert === article.id) classes.push('ouvert');
+      const li = h('li', { class: classes.join(' ') });
+
+      // Boutons cachés derrière la ligne (visibles en glissant à gauche)
+      const actions = h('div', { class: 'courses-actions' },
         h('button', {
-          type: 'button',
-          class: 'courses-coche',
-          role: 'checkbox',
-          'aria-checked': article.coche ? 'true' : 'false',
-          onclick: () => basculer(article),
-        },
-          h('span', { class: 'courses-case', 'aria-hidden': 'true' }, article.coche ? '✓' : ''),
-          h('span', { class: 'courses-texte' },
-            h('span', { class: 'courses-nom' },
-              article.nom,
-              article.quantite ? h('span', { class: 'courses-quantite' }, ` · ${article.quantite}`) : null
-            ),
-            auteur ? h('span', { class: 'petit' }, `ajouté par ${auteur}`) : null
-          )
-        ),
-        h('button', {
-          type: 'button',
-          class: 'courses-modifier',
-          'aria-label': `Modifier ${article.nom}`,
+          type: 'button', class: 'courses-action modifier',
           onclick: () => ouvrirEdition(li, article),
-        }, '✏️')
+        }, 'Modifier'),
+        h('button', {
+          type: 'button', class: 'courses-action supprimer',
+          onclick: () => supprimer(article),
+        }, 'Supprimer')
       );
+
+      // La ligne elle-même : un appui = cocher / décocher
+      let depart = null;          // position du doigt au début
+      let horizontal = null;      // le geste est-il un glissement horizontal ?
+      let position = 0;           // décalage actuel de la ligne
+      let ignorerAppui = false;   // évite de cocher juste après un glissement
+
+      const avant = h('button', {
+        type: 'button',
+        class: 'courses-coche',
+        role: 'checkbox',
+        'aria-checked': article.coche ? 'true' : 'false',
+        onclick: () => {
+          if (ignorerAppui) { ignorerAppui = false; return; }
+          if (fermerLigneOuverte()) return;   // un appui referme d'abord une ligne ouverte
+          basculer(article);
+        },
+      },
+        h('span', { class: 'courses-case', 'aria-hidden': 'true' }, article.coche ? '✓' : ''),
+        h('span', { class: 'courses-texte' },
+          h('span', { class: 'courses-nom' },
+            article.nom,
+            article.quantite ? h('span', { class: 'courses-quantite' }, ` · ${article.quantite}`) : null
+          ),
+          auteur ? h('span', { class: 'courses-auteur' }, `par ${auteur}`) : null
+        )
+      );
+
+      avant.addEventListener('pointerdown', (ev) => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        ignorerAppui = false;
+        // Toucher une autre ligne referme celle qui était ouverte.
+        if (idOuvert && idOuvert !== article.id) {
+          fermerLigneOuverte();
+          ignorerAppui = true;
+        }
+        depart = { x: ev.clientX, y: ev.clientY, decalage: li.classList.contains('ouvert') ? -LARGEUR_ACTIONS : 0 };
+        horizontal = null;
+      });
+
+      avant.addEventListener('pointermove', (ev) => {
+        if (!depart) return;
+        const dx = ev.clientX - depart.x;
+        const dy = ev.clientY - depart.y;
+        if (horizontal === null) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          horizontal = Math.abs(dx) > Math.abs(dy);
+          if (!horizontal) { depart = null; return; }   // c'est un défilement vertical
+          try { avant.setPointerCapture(ev.pointerId); } catch (e) { /* sans importance */ }
+          avant.classList.add('glisse');
+        }
+        position = Math.min(0, Math.max(-LARGEUR_ACTIONS - 24, depart.decalage + dx));
+        avant.style.transform = `translateX(${position}px)`;
+      });
+
+      function finDuGeste() {
+        if (!depart) return;
+        if (horizontal) {
+          ignorerAppui = true;
+          const etaitOuvert = depart.decalage !== 0;
+          const ouvrir = etaitOuvert ? position < -LARGEUR_ACTIONS + 40 : position < -40;
+          avant.classList.remove('glisse');
+          avant.style.transform = '';
+          li.classList.toggle('ouvert', ouvrir);
+          idOuvert = ouvrir ? article.id : null;
+        }
+        depart = null;
+        horizontal = null;
+      }
+      avant.addEventListener('pointerup', finDuGeste);
+      avant.addEventListener('pointercancel', finDuGeste);
+
+      li.append(actions, avant);
       return li;
     }
 
     // ---------- Modification d'un article -----------------------
     function ouvrirEdition(li, article) {
+      idOuvert = null;
       idEnEdition = article.id;
       const champ = h('input', { type: 'text', value: article.nom, maxlength: 80, 'aria-label': "Nom de l'article" });
       const quantite = h('input', { type: 'text', value: article.quantite || '', maxlength: 40, placeholder: 'Quantité', 'aria-label': 'Quantité' });
