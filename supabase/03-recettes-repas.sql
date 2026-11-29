@@ -11,13 +11,15 @@
 --  Il a besoin des scripts 01-noyau.sql et 02-courses.sql
 --  (déjà lancés aux étapes 1 et 2).
 --
---  Deux tables :
+--  Deux tables et un espace de stockage :
 --   - recettes        : la bibliothèque de recettes, avec leurs
 --                       ingrédients rangés dans la même ligne
 --                       (une recette s'enregistre d'un seul coup,
 --                       jamais à moitié).
 --   - repas_planifies : le planning de la semaine (midi / soir),
 --                       une ligne par plat prévu.
+--   - photos-recettes : stockage PRIVÉ des photos de recettes
+--                       (ajouté à la sous-étape 3.3).
 -- =============================================================
 
 
@@ -163,13 +165,57 @@ $$;
 
 
 -- -------------------------------------------------------------
--- 6) Vérification
---    Chaque table doit afficher rls_active = true.
---    articles_courses et repas_planifies doivent afficher
---    temps_reel = true.
+-- 6) Stockage PRIVÉ des photos de recettes (sous-étape 3.3)
+--    - « public = false » : aucune photo n'est visible par une
+--      simple adresse ; l'app demande à chaque fois un lien
+--      temporaire, réservé aux membres du foyer.
+--    - Chaque photo est rangée dans un dossier au nom du foyer
+--      (ex. <foyer>/<photo>.jpg) : les règles ci-dessous
+--      n'autorisent l'accès qu'au dossier de SON foyer.
+--    - Taille maximale 1 Mo, format JPEG uniquement (l'app
+--      réduit les photos avant l'envoi, ~150 Ko).
 -- -------------------------------------------------------------
-select t.tablename  as table_,
-       t.rowsecurity as rls_active,
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos-recettes', 'photos-recettes', false, 1048576, array['image/jpeg'])
+on conflict (id) do update
+  set public             = false,
+      file_size_limit    = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "photos-recettes : lecture par le foyer" on storage.objects;
+create policy "photos-recettes : lecture par le foyer"
+  on storage.objects
+  for select
+  to authenticated
+  using (bucket_id = 'photos-recettes'
+         and (storage.foldername(name))[1] = (select prive.mon_foyer())::text);
+
+drop policy if exists "photos-recettes : ajout par le foyer" on storage.objects;
+create policy "photos-recettes : ajout par le foyer"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (bucket_id = 'photos-recettes'
+              and (storage.foldername(name))[1] = (select prive.mon_foyer())::text);
+
+drop policy if exists "photos-recettes : suppression par le foyer" on storage.objects;
+create policy "photos-recettes : suppression par le foyer"
+  on storage.objects
+  for delete
+  to authenticated
+  using (bucket_id = 'photos-recettes'
+         and (storage.foldername(name))[1] = (select prive.mon_foyer())::text);
+
+
+-- -------------------------------------------------------------
+-- 7) Vérification (un seul tableau)
+--    - Chaque table : protege = true.
+--    - articles_courses et repas_planifies : temps_reel = true.
+--    - « stockage photos-recettes (privé) » : protege = true.
+--    - « stockage : 3 règles photos » : protege = true.
+-- -------------------------------------------------------------
+select t.tablename  as element,
+       t.rowsecurity as protege,
        exists (
          select 1 from pg_publication_tables p
          where p.pubname = 'supabase_realtime'
@@ -178,4 +224,14 @@ select t.tablename  as table_,
        ) as temps_reel
 from pg_tables t
 where t.schemaname = 'public'
-order by t.tablename;
+union all
+select 'stockage photos-recettes (privé)', not b.public, null
+from storage.buckets b
+where b.id = 'photos-recettes'
+union all
+select 'stockage : 3 règles photos', count(*) = 3, null
+from pg_policies
+where schemaname = 'storage'
+  and tablename = 'objects'
+  and policyname like 'photos-recettes : %'
+order by 1;

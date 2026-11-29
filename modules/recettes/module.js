@@ -2,8 +2,10 @@
 //  MODULE « RECETTES »
 // =============================================================
 //  - Bibliothèque de recettes : ajouter, modifier, supprimer
-//  - Fiche recette : ingrédients adaptés au nombre de personnes,
-//    étapes numérotées, notes, favori
+//  - Fiche recette : photo, ingrédients adaptés au nombre de
+//    personnes, étapes numérotées, notes, favori
+//  - Photo facultative (appareil photo ou galerie), réduite
+//    automatiquement puis rangée dans le stockage PRIVÉ
 //  - Recherche (titre ou ingrédient) et filtres (favoris,
 //    rapides, catégories)
 //
@@ -13,8 +15,8 @@
 //    #/recettes/<id>          la fiche d'une recette
 //    #/recettes/<id>/modifier modifier une recette
 //
-//  Base de données : table « recettes »
-//  (script supabase/03-recettes-repas.sql).
+//  Base de données : table « recettes » et stockage
+//  « photos-recettes » (script supabase/03-recettes-repas.sql).
 //  Les rayons des ingrédients viennent du module Courses.
 //
 //  Les textes affichés sont écrits directement ici : pour en
@@ -79,6 +81,12 @@ export const UNITES = [
 export const PERSONNES_PAR_DEFAUT = 2;   // nombre de personnes d'une nouvelle recette
 const RAPIDE_MAX_MINUTES = 30;           // filtre « Rapides » : temps total maximum
 const NB_SUGGESTIONS = 12;               // suggestions d'ingrédients (sur une ligne qui défile)
+
+// Photos
+const PHOTOS = 'photos-recettes';        // nom du stockage dans Supabase (ne pas changer)
+const PHOTO_TAILLE = 1280;               // plus grand côté de la photo, en pixels
+const PHOTO_QUALITE = 0.8;               // qualité JPEG (0 à 1)
+const VIGNETTE_TAILLE = 160;             // plus petit côté de la vignette de la liste, en pixels
 
 
 // -------------------------------------------------------------
@@ -209,6 +217,114 @@ function aller(chemin, remplacer = false) {
 
 
 // -------------------------------------------------------------
+//  Photos : réduction, envoi, liens temporaires
+// -------------------------------------------------------------
+//  Chaque photo existe en deux tailles dans le stockage :
+//    <foyer>/<numéro>.jpg           (fiche, ~150 Ko)
+//    <foyer>/<numéro>-vignette.jpg  (liste, ~10 Ko)
+//  Le stockage est privé : pour afficher une photo, l'app
+//  demande un lien temporaire (valable 7 jours), gardé sur le
+//  téléphone pour ne pas retélécharger la photo à chaque fois.
+// -------------------------------------------------------------
+const cheminVignette = (chemin) => chemin.replace(/\.jpg$/, '-vignette.jpg');
+
+function lireImage(fichier) {
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(fichier);
+    const image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); ok(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Cette image ne peut pas être lue.')); };
+    image.src = url;
+  });
+}
+
+function versJpeg(image, echelle) {
+  const largeur = Math.max(1, Math.round(image.naturalWidth * echelle));
+  const hauteur = Math.max(1, Math.round(image.naturalHeight * echelle));
+  const toile = document.createElement('canvas');
+  toile.width = largeur;
+  toile.height = hauteur;
+  toile.getContext('2d').drawImage(image, 0, 0, largeur, hauteur);
+  return new Promise((ok, ko) => toile.toBlob(
+    (b) => (b ? ok(b) : ko(new Error('La photo n’a pas pu être préparée.'))), 'image/jpeg', PHOTO_QUALITE));
+}
+
+/** Réduit la photo choisie : une version « fiche » et une vignette. */
+async function preparerPhoto(fichier) {
+  const image = await lireImage(fichier);
+  const grand = Math.max(image.naturalWidth, image.naturalHeight);
+  const petit = Math.min(image.naturalWidth, image.naturalHeight);
+  const photo = await versJpeg(image, Math.min(1, PHOTO_TAILLE / grand));
+  const vignette = await versJpeg(image, Math.min(1, VIGNETTE_TAILLE / petit));
+  return { photo, vignette, apercu: URL.createObjectURL(photo) };
+}
+
+const CLE_LIENS = 'recettes-liens-photos';
+const DUREE_LIEN = 7 * 24 * 3600;                 // validité d'un lien (secondes)
+const MARGE_LIEN = 24 * 3600 * 1000;              // on le renouvelle un jour avant
+let liens = (() => {
+  try { return JSON.parse(localStorage.getItem(CLE_LIENS)) || {}; } catch (e) { return {}; }
+})();
+
+function enregistrerLiens() {
+  const maintenant = Date.now();
+  for (const [chemin, l] of Object.entries(liens)) if (!l || l.expire < maintenant) delete liens[chemin];
+  try { localStorage.setItem(CLE_LIENS, JSON.stringify(liens)); } catch (e) { /* sans importance */ }
+}
+
+/** Lien déjà connu et encore valable (ou null). */
+function lienConnu(chemin) {
+  const l = liens[chemin];
+  return l && l.expire > Date.now() ? l.url : null;
+}
+
+/** Renvoie les liens temporaires des photos demandées { chemin: lien }. */
+async function liensPhotos(supabase, chemins) {
+  const manquants = [...new Set(chemins)].filter((c) => !lienConnu(c));
+  if (manquants.length) {
+    const { data, error } = await supabase.storage.from(PHOTOS).createSignedUrls(manquants, DUREE_LIEN);
+    if (error) throw error;
+    const expire = Date.now() + DUREE_LIEN * 1000 - MARGE_LIEN;
+    for (const d of data || []) if (d && d.signedUrl && !d.error) liens[d.path] = { url: d.signedUrl, expire };
+    enregistrerLiens();
+  }
+  return Object.fromEntries(chemins.map((c) => [c, lienConnu(c)]));
+}
+
+function oublierLien(chemin) {
+  delete liens[chemin];
+  enregistrerLiens();
+}
+
+/** Supprime les fichiers d'une photo (photo + vignette). */
+async function supprimerFichiersPhoto(supabase, chemin) {
+  if (!chemin) return;
+  const { error } = await supabase.storage.from(PHOTOS).remove([chemin, cheminVignette(chemin)]);
+  if (error) console.warn('Recettes : photo non supprimée', error);
+  oublierLien(chemin);
+  oublierLien(cheminVignette(chemin));
+}
+
+/** Image qui se remplit dès que son lien est connu ; si elle ne
+ *  s'affiche pas, on montre « remplacement » à la place. */
+function imagePhoto(supabase, chemin, classe, remplacement) {
+  const image = h('img', { class: classe, alt: '', decoding: 'async' });
+  image.addEventListener('error', () => {
+    oublierLien(chemin);
+    image.replaceWith(remplacement);
+  });
+  const deja = lienConnu(chemin);
+  if (deja) image.src = deja;
+  else {
+    liensPhotos(supabase, [chemin])
+      .then((l) => { if (l[chemin]) image.src = l[chemin]; else image.replaceWith(remplacement); })
+      .catch(() => image.replaceWith(remplacement));
+  }
+  return image;
+}
+
+
+// -------------------------------------------------------------
 //  Données gardées en mémoire entre deux écrans
 //  (la liste s'affiche tout de suite au retour, puis se met à jour)
 // -------------------------------------------------------------
@@ -246,6 +362,7 @@ async function supprimerRecette(contexte, recette) {
   const { error } = await supabase.from('recettes').delete().eq('id', recette.id);
   if (error) { message(error.message, 'erreur'); return false; }
   if (recettes) recettes = recettes.filter((r) => r.id !== recette.id);
+  if (recette.photo) supprimerFichiersPhoto(supabase, recette.photo);
   message(`« ${recette.titre} » supprimée`, 'succes');
   return true;
 }
@@ -379,6 +496,38 @@ async function afficherListe(zone, contexte) {
       h('p', { class: 'petit centre recettes-astuce' },
         'Astuce : fais glisser une recette vers la gauche pour la modifier ou la supprimer.')
     );
+    chargerVignettes();
+  }
+
+  // Les vignettes sans lien connu sont demandées toutes ensemble
+  // (une seule requête), juste après l'affichage de la liste.
+  let vignettesEnAttente = [];
+  function imageVignette(r) {
+    const chemin = cheminVignette(r.photo);
+    const image = h('img', { alt: '', decoding: 'async' });
+    image.addEventListener('error', () => {
+      oublierLien(chemin);
+      image.replaceWith(categorie(r.categorie).icone);
+    });
+    const deja = lienConnu(chemin);
+    if (deja) image.src = deja;
+    else vignettesEnAttente.push({ chemin, image, icone: categorie(r.categorie).icone });
+    return image;
+  }
+  async function chargerVignettes() {
+    const enAttente = vignettesEnAttente;
+    vignettesEnAttente = [];
+    if (!enAttente.length) return;
+    try {
+      const l = await liensPhotos(supabase, enAttente.map((v) => v.chemin));
+      for (const v of enAttente) {
+        if (l[v.chemin]) v.image.src = l[v.chemin];
+        else v.image.replaceWith(v.icone);
+      }
+    } catch (e) {
+      console.warn('Recettes : vignettes indisponibles', e);
+      for (const v of enAttente) v.image.replaceWith(v.icone);
+    }
   }
 
   function ligneRecette(r) {
@@ -388,7 +537,10 @@ async function afficherListe(zone, contexte) {
     return ligneGlissable({
       classe: 'recettes-ligne',
       contenu: [
-        h('span', { class: 'recettes-vignette', 'aria-hidden': 'true' }, categorie(r.categorie).icone),
+        h('span', { class: 'recettes-vignette', 'aria-hidden': 'true' },
+          r.photo
+            ? imageVignette(r)
+            : categorie(r.categorie).icone),
         h('span', { class: 'recettes-ligne-texte' },
           h('span', { class: 'recettes-ligne-titre' }, r.titre),
           h('span', { class: 'recettes-ligne-details' }, details)
@@ -512,6 +664,7 @@ async function afficherFiche(zone, contexte, id) {
 
   zone.append(...[
     h('a', { class: 'recettes-retour', href: '#/recettes' }, '‹ Toutes les recettes'),
+    recette.photo ? imagePhoto(supabase, recette.photo, 'recettes-photo', '') : null,
     h('div', { class: 'recettes-fiche-titre' },
       h('h2', {}, recette.titre),
       boutonFavori
@@ -611,6 +764,66 @@ async function afficherFormulaire(zone, contexte, id) {
     zoneTexte.addEventListener('input', ajuster);
     requestAnimationFrame(ajuster);
   }
+
+  // ---------- Photo -------------------------------------------
+  let photoEnregistree = existante ? existante.photo : null;   // photo actuelle (chemin)
+  let nouvellePhoto = null;                                     // photo choisie, pas encore envoyée
+  const choixFichier = h('input', { type: 'file', accept: 'image/*', class: 'recettes-fichier' });
+  const zonePhoto = h('div', { class: 'recettes-photo-zone' });
+
+  function dessinerPhoto(enPreparation = false) {
+    vider(zonePhoto);
+    if (enPreparation) {
+      zonePhoto.append(h('div', { class: 'recettes-photo-vide' }, 'Préparation de la photo…'));
+      return;
+    }
+    const aUnePhoto = nouvellePhoto || photoEnregistree;
+    if (!aUnePhoto) {
+      zonePhoto.append(
+        h('button', { type: 'button', class: 'recettes-photo-vide', onclick: () => choixFichier.click() },
+          '📷 Ajouter une photo')
+      );
+      return;
+    }
+    const apercu = nouvellePhoto
+      ? h('img', { class: 'recettes-photo-apercu', alt: '', src: nouvellePhoto.apercu })
+      : imagePhoto(supabase, photoEnregistree, 'recettes-photo-apercu',
+          h('div', { class: 'recettes-photo-vide' }, 'Photo indisponible'));
+    zonePhoto.append(
+      apercu,
+      h('div', { class: 'recettes-boutons-ingr' },
+        h('button', { type: 'button', class: 'bouton recettes-bouton-ingr', onclick: () => choixFichier.click() },
+          '📷 Changer'),
+        h('button', {
+          type: 'button', class: 'bouton discret recettes-bouton-ingr',
+          onclick: () => {
+            if (nouvellePhoto) URL.revokeObjectURL(nouvellePhoto.apercu);
+            nouvellePhoto = null;
+            photoEnregistree = null;
+            modifie = true;
+            dessinerPhoto();
+          },
+        }, 'Retirer')
+      )
+    );
+  }
+
+  choixFichier.addEventListener('change', async () => {
+    const fichier = choixFichier.files && choixFichier.files[0];
+    choixFichier.value = '';            // permet de rechoisir la même photo
+    if (!fichier) return;
+    dessinerPhoto(true);
+    try {
+      const preparee = await preparerPhoto(fichier);
+      if (nouvellePhoto) URL.revokeObjectURL(nouvellePhoto.apercu);
+      nouvellePhoto = preparee;
+      modifie = true;
+    } catch (e) {
+      message(e.message, 'erreur');
+    }
+    dessinerPhoto();
+  });
+  dessinerPhoto();
 
   // ---------- Ingrédients -------------------------------------
   const titreIngredients = h('h3', {}, 'Ingrédients');
@@ -830,16 +1043,46 @@ async function afficherFormulaire(zone, contexte, id) {
 
     boutonEnregistrer.disabled = true;
     boutonEnregistrer.textContent = 'Enregistrement…';
+    function echec(texte) {
+      boutonEnregistrer.disabled = false;
+      boutonEnregistrer.textContent = 'Enregistrer';
+      message(texte, 'erreur');
+    }
+
+    // 1) Nouvelle photo : on l'envoie d'abord dans le stockage.
+    let cheminEnvoye = null;
+    if (nouvellePhoto) {
+      boutonEnregistrer.textContent = 'Envoi de la photo…';
+      cheminEnvoye = `${contexte.membre.foyer_id}/${crypto.randomUUID()}.jpg`;
+      const options = { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false };
+      const stockage = supabase.storage.from(PHOTOS);
+      const envoi = await stockage.upload(cheminEnvoye, nouvellePhoto.photo, options);
+      const envoiVignette = envoi.error ? null : await stockage.upload(cheminVignette(cheminEnvoye), nouvellePhoto.vignette, options);
+      if (envoi.error || envoiVignette.error) {
+        if (!envoi.error) stockage.remove([cheminEnvoye]);
+        return echec(`La photo n’a pas pu être envoyée : ${(envoi.error || envoiVignette.error).message}`);
+      }
+      donnees.photo = cheminEnvoye;
+      boutonEnregistrer.textContent = 'Enregistrement…';
+    } else {
+      donnees.photo = photoEnregistree;
+    }
+
+    // 2) La recette elle-même.
     const requete = existante
       ? supabase.from('recettes').update(donnees).eq('id', existante.id)
       : supabase.from('recettes').insert(donnees);
     const { data, error } = await requete.select(COLONNES).single();
     if (error) {
-      boutonEnregistrer.disabled = false;
-      boutonEnregistrer.textContent = 'Enregistrer';
-      return message(error.message, 'erreur');
+      if (cheminEnvoye) supprimerFichiersPhoto(supabase, cheminEnvoye);
+      return echec(error.message);
     }
     const enregistree = nettoyer(data);
+
+    // 3) L'ancienne photo (remplacée ou retirée) est effacée.
+    const anciennePhoto = existante && existante.photo;
+    if (anciennePhoto && anciennePhoto !== enregistree.photo) supprimerFichiersPhoto(supabase, anciennePhoto);
+    if (nouvellePhoto) URL.revokeObjectURL(nouvellePhoto.apercu);
     memoriser(enregistree);
     modifie = false;
     message(existante ? 'Recette enregistrée ✅' : 'Recette ajoutée ✅', 'succes');
@@ -851,6 +1094,8 @@ async function afficherFormulaire(zone, contexte, id) {
     h('h2', { class: 'recettes-formulaire-titre' }, existante ? 'Modifier la recette' : 'Nouvelle recette'),
 
     h('section', { class: 'carte recettes-carte recettes-champs' },
+      zonePhoto,
+      choixFichier,
       h('label', { for: 'recette-titre' }, 'Titre'),
       champTitre,
       h('div', { class: 'recettes-ligne-champs recettes-ligne-cat' },

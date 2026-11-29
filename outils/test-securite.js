@@ -5,7 +5,8 @@
 //  internet qui connaîtrait l'adresse et la clé publique).
 //  Résultat attendu : ✅ partout.
 //
-//  À CHAQUE NOUVELLE TABLE : ajoute son nom dans la liste ci-dessous.
+//  À CHAQUE NOUVELLE TABLE (ou nouveau stockage de fichiers) :
+//  ajoute son nom dans la liste ci-dessous.
 // =============================================================
 
 import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from '../core/config.js';
@@ -17,6 +18,11 @@ const TABLES = [
   'articles_frequents',
   'recettes',
   'repas_planifies',
+];
+
+// Espaces de stockage de fichiers (photos…) : doivent être privés.
+const STOCKAGES = [
+  'photos-recettes',
 ];
 
 const zone = document.getElementById('resultats');
@@ -55,6 +61,30 @@ async function testerTable(table) {
   }
 }
 
+async function testerStockage(compartiment) {
+  try {
+    const rep = await fetch(`${SUPABASE_URL}/storage/v1/object/list/${compartiment}`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_CLE_PUBLIQUE, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix: '', limit: 5 }),
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    const corps = await rep.json().catch(() => null);
+    if (rep.ok && Array.isArray(corps) && corps.length === 0) {
+      ligne(true, `Stockage « ${compartiment} » : aucun fichier visible.`);
+    } else if (rep.ok && Array.isArray(corps)) {
+      ligne(false, `Stockage « ${compartiment} » : ${corps.length} fichier(s) VISIBLE(S) sans connexion ! Préviens Claude.`);
+    } else if (rep.status >= 400 && rep.status < 500) {
+      ligne(true, `Stockage « ${compartiment} » : accès refusé aux visiteurs.`);
+    } else {
+      ligne(null, `Stockage « ${compartiment} » : réponse inattendue (code ${rep.status}).`);
+    }
+  } catch (e) {
+    ligne(null, `Stockage « ${compartiment} » : test impossible (${e.message}).`);
+  }
+}
+
 async function testerInscription() {
   try {
     const rep = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
@@ -75,6 +105,7 @@ async function testerInscription() {
 
 await testerInscription();
 for (const t of TABLES) await testerTable(t);
+for (const c of STOCKAGES) await testerStockage(c);
 
 zone.replaceChildren(...lignes);
 const bilan = document.createElement('p');

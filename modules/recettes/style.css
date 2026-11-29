@@ -259,3 +259,49 @@ a.bouton { text-decoration: none; }
   border-top: 1px solid var(--greige);
 }
 .recettes-barre-bas .bouton { min-height: 48px; }
+
+/* ---------- Photos ---------- */
+.recettes-fichier { display: none; }
+.recettes-vignette img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Grande photo de la fiche */
+.recettes-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: var(--rayon);
+  margin: 0 0 0.7rem;
+  background: var(--accent-doux);
+}
+/* Photo dans le formulaire */
+.recettes-photo-zone { margin-bottom: 0.2rem; }
+.recettes-photo-apercu {
+  display: block;
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--accent-doux);
+}
+.recettes-photo-vide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  border: 1.5px dashed var(--greige-moyen);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.recettes-photo-vide:active { background: var(--accent-doux); }
+.recettes-photo-zone .recettes-boutons-ingr { margin-top: 0.5rem; }
