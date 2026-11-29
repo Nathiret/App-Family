@@ -18,6 +18,7 @@ const TABLES = [
   'articles_frequents',
   'recettes',
   'repas_planifies',
+  'taches',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
