@@ -252,7 +252,7 @@ export default {
 
       zoneSuggestions.append(
         h('p', { class: 'courses-suggestions-titre' }, texte ? 'Suggestions' : 'Souvent achetés'),
-        choix.map((f) =>
+        ...choix.map((f) =>
           h('button', {
             type: 'button',
             class: 'courses-puce',
