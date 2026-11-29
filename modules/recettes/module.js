@@ -390,7 +390,8 @@ export default {
     if (!premier) return afficherListe(zone, contexte);
     if (premier === 'nouvelle') return afficherFormulaire(zone, contexte, null);
     if (second === 'modifier') return afficherFormulaire(zone, contexte, premier);
-    return afficherFiche(zone, contexte, premier);
+    // « #/recettes/<id>/repas » : fiche ouverte depuis le planning des repas.
+    return afficherFiche(zone, contexte, premier, second === 'repas');
   },
 };
 
@@ -607,7 +608,7 @@ async function afficherListe(zone, contexte) {
 // =============================================================
 //  ÉCRAN 2 — LA FICHE D'UNE RECETTE
 // =============================================================
-async function afficherFiche(zone, contexte, id) {
+async function afficherFiche(zone, contexte, id, depuisRepas = false) {
   const { supabase, message } = contexte;
   const recette = await trouverRecette(supabase, id);
   if (!recette) return introuvable(zone);
@@ -663,7 +664,9 @@ async function afficherFiche(zone, contexte, id) {
   const etapes = listeEtapes(recette.etapes);
 
   zone.append(...[
-    h('a', { class: 'recettes-retour', href: '#/recettes' }, '‹ Toutes les recettes'),
+    depuisRepas
+      ? h('a', { class: 'recettes-retour', href: '#/repas' }, '‹ Planning des repas')
+      : h('a', { class: 'recettes-retour', href: '#/recettes' }, '‹ Toutes les recettes'),
     recette.photo ? imagePhoto(supabase, recette.photo, 'recettes-photo', '') : null,
     h('div', { class: 'recettes-fiche-titre' },
       h('h2', {}, recette.titre),

@@ -1,0 +1,408 @@
+/* =============================================================
+   STYLE DU MODULE « REPAS »
+   =============================================================
+   Utilise les couleurs définies en haut de core/style.css.
+   Les lignes « glisser à gauche » et le compteur « − 2 + » ont
+   leur style dans core/style.css.
+   ============================================================= */
+
+a.bouton { text-decoration: none; }
+
+/* ---------- Barre de la semaine : ‹ 30 nov. – 6 déc. › ---------- */
+.repas-semaine {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+.repas-fleche {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--greige-moyen);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.repas-fleche:active { background: var(--accent-doux); }
+/* Chevron dessiné en CSS (toujours bien centré) */
+.repas-fleche::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-left: 2.5px solid var(--texte);
+  border-bottom: 2.5px solid var(--texte);
+  border-radius: 1px;
+}
+.repas-fleche.precedente::before { transform: translate(-30%, -50%) rotate(45deg); }
+.repas-fleche.suivante::before { transform: translate(-70%, -50%) rotate(-135deg); }
+
+.repas-semaine-centre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 44px;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.repas-semaine-centre:disabled { cursor: default; }
+.repas-semaine-centre:not(:disabled):active { background: var(--accent-doux); }
+.repas-semaine-dates { font-weight: 600; font-size: 1.02rem; line-height: 1.25; }
+.repas-semaine-sous { font-size: 0.8rem; color: var(--greige-fonce); line-height: 1.25; }
+.repas-semaine-retour { color: var(--accent); font-weight: 600; }
+
+/* ---------- Semaine vide ---------- */
+.repas-carte-vide { padding: 0.8rem 0.9rem; }
+.repas-carte-vide p { margin: 0; color: var(--greige-fonce); }
+.repas-carte-vide .bouton { margin-top: 0.6rem; }
+.repas-copier { min-height: 46px; padding: 0.4rem 1rem; }
+
+/* ---------- Jours ---------- */
+.repas-jours { transition: opacity 0.15s; }
+.repas-jours.charge { opacity: 0.45; pointer-events: none; }
+.repas-jour { margin-bottom: 0.75rem; }
+.repas-jour.passe { opacity: 0.7; }
+.repas-jour-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 28px;
+  margin: 0 0 0.25rem 0.3rem;
+}
+.repas-jour-titre {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--greige-fonce);
+}
+.repas-jour.aujourdhui .repas-jour-titre { color: var(--accent); }
+.repas-badge {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.repas-ajout-midi {
+  min-height: 28px;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.repas-ajout-midi:active { background: var(--accent-doux); }
+
+.repas-carte {
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  overflow: hidden;
+}
+.repas-jour.aujourdhui .repas-carte { border-color: var(--greige-moyen); }
+
+/* Un créneau : « Midi » | plats | « + » */
+.repas-creneau {
+  display: grid;
+  grid-template-columns: 3.3rem minmax(0, 1fr) 44px;
+  border-top: 1px solid var(--greige);
+}
+.repas-creneau:first-child { border-top: none; }
+.repas-creneau-nom {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  padding-left: 0.8rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--greige-fonce);
+}
+/* Case vide : toute la largeur se touche pour ajouter */
+.repas-vide {
+  min-height: 46px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.repas-vide:active { background: var(--accent-doux); }
+
+/* Bouton « + » rond, dessiné en CSS */
+.repas-plus {
+  position: relative;
+  align-self: start;
+  width: 44px;
+  height: 46px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.repas-plus::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--greige-moyen);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.repas-plus::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) center / 12px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) center / 2px 12px no-repeat;
+  transform: translate(-50%, -50%);
+}
+.repas-plus:active::before { background: var(--accent-doux); }
+
+/* Liste des plats d'un créneau (sans cadre : déjà dans la carte) */
+.repas-plats {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.repas-plats .glisse-ligne { border-top-color: var(--accent-doux); }
+.repas-ligne .glisse-avant {
+  min-height: 46px;
+  gap: 0.5rem;
+  padding: 0.3rem 0.3rem 0.3rem 0.1rem;
+}
+.repas-icone {
+  flex: none;
+  width: 1.6rem;
+  text-align: center;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.repas-texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.repas-titre {
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.repas-details {
+  font-size: 0.78rem;
+  color: var(--greige-fonce);
+  line-height: 1.3;
+}
+.repas-ligne-restes .repas-icone { color: var(--greige-fonce); font-size: 1.2rem; }
+.repas-ligne-restes .repas-titre { font-weight: 400; font-style: italic; color: var(--greige-fonce); }
+.repas-ligne .glisse-action { font-size: 0.8rem; line-height: 1.2; padding: 0 0.3rem; }
+
+.repas-astuce { margin-top: 0.6rem; }
+.repas-bas .repas-copier { margin-top: 0.3rem; }
+
+/* ---------- Panneau « Modifier ce repas » (monte du bas) ---------- */
+.repas-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(59, 55, 49, 0.35);
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+.repas-voile.ouvert { opacity: 1; }
+.repas-panneau {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 1rem calc(0.8rem + var(--bas));
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 24px rgba(59, 55, 49, 0.15);
+  transform: translateY(105%);
+  transition: transform 0.24s ease;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+.repas-panneau.ouvert { transform: translateY(0); }
+.repas-panneau.glisse { transition: none; }
+.repas-panneau-haut {
+  padding: 0.5rem 0 0.4rem;
+  touch-action: none;           /* le glissement vers le bas ferme le panneau */
+  cursor: grab;
+}
+.repas-panneau-poignee {
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 0.6rem;
+  border-radius: 3px;
+  background: var(--greige);
+}
+.repas-panneau-titre { font-size: 1.15rem; margin: 0 0 0.15rem; overflow-wrap: anywhere; }
+.repas-panneau-date { margin: 0; }
+.repas-reglage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 56px;
+  border-top: 1px solid var(--greige);
+}
+.repas-reglage-texte { display: flex; flex-direction: column; font-weight: 500; line-height: 1.25; }
+.repas-reglage-aide { font-size: 0.78rem; font-weight: 400; color: var(--greige-fonce); }
+.repas-panneau-boutons {
+  display: flex;
+  gap: 0.5rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--greige);
+}
+.repas-panneau-boutons .bouton { flex: 1; min-height: 46px; padding: 0.4rem 0.6rem; font-size: 0.95rem; }
+.repas-panneau-ok { min-height: 48px; margin-top: 0.6rem; }
+.repas-panneau-retirer { min-height: 44px; margin-top: 0.2rem; }
+
+/* ---------- Écran « Ajouter / changer un plat » ---------- */
+.repas-retour {
+  display: inline-block;
+  margin: -0.3rem 0 0.3rem;
+  padding: 0.3rem 0;
+  font-size: 0.95rem;
+  text-decoration: none;
+  color: var(--greige-fonce);
+}
+.repas-choix-titre { font-size: 1.15rem; margin: 0 0 0.1rem 0.2rem; }
+.repas-choix-quand { margin: 0 0 0.6rem 0.2rem; }
+.repas-choix-quand + input { height: 42px; padding: 0 0.7rem; }
+
+.repas-libre:empty { display: none; }
+.repas-libre-bouton {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 0.5rem;
+  padding: 0.35rem 0.8rem 0.35rem 0.5rem;
+  border: 1.5px dashed var(--greige-moyen);
+  border-radius: 12px;
+  background: var(--accent-doux);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.repas-libre-bouton:active { transform: scale(0.99); }
+.repas-libre-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* Filtres : une ligne qui défile */
+.repas-puces {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: 0.6rem -1rem 0.7rem;
+  padding: 0 1rem 2px;
+  scroll-padding: 0 1rem;
+}
+.repas-puces:empty { display: none; }
+.repas-puces::-webkit-scrollbar { display: none; }
+.repas-puce {
+  flex: none;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--greige-moyen);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.repas-puce.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.repas-puce:active { transform: scale(0.97); }
+
+.repas-groupe { margin-bottom: 0.8rem; }
+.repas-groupe-titre {
+  font-size: 0.85rem;
+  color: var(--greige-fonce);
+  margin: 0 0 0.25rem 0.3rem;
+}
+.repas-choix-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  overflow: hidden;
+}
+.repas-choix-liste li + li { border-top: 1px solid var(--greige); }
+.repas-choix-ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.4rem 0.8rem;
+  border: none;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.repas-choix-ligne:active { background: var(--accent-doux); }
+.repas-choix-ligne.actuelle { background: var(--accent-doux); }
+.repas-choix-icone {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--accent-doux);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+.repas-choix-ligne.actuelle .repas-choix-icone { background: var(--surface); }
+.repas-choix-actuel {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--greige-fonce);
+}
+.repas-etoile { flex: none; color: #B8893B; font-size: 1.1rem; }
+.repas-choix-vide { padding: 2rem 1rem; }
