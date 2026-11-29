@@ -15,6 +15,8 @@ const TABLES = [
   'membres',
   'articles_courses',
   'articles_frequents',
+  'recettes',
+  'repas_planifies',
 ];
 
 const zone = document.getElementById('resultats');
