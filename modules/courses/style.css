@@ -1,0 +1,127 @@
+/* =============================================================
+   STYLE DU MODULE « COURSES »
+   =============================================================
+   Utilise les couleurs définies en haut de core/style.css.
+   ============================================================= */
+
+/* ---------- Formulaire d'ajout ---------- */
+.courses-ligne {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+/* ---------- Suggestions ---------- */
+.courses-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.courses-suggestions:empty { display: none; }
+.courses-suggestions-titre {
+  width: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--greige-fonce);
+}
+.courses-puce {
+  min-height: 40px;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--greige-moyen);
+  background: var(--accent-doux);
+  color: var(--texte);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.courses-puce:active { transform: scale(0.97); }
+
+/* ---------- Liste par rayon ---------- */
+.courses-rayon { margin-bottom: 1.1rem; }
+.courses-rayon-titre {
+  font-size: 0.95rem;
+  color: var(--greige-fonce);
+  margin: 0 0 0.4rem 0.3rem;
+}
+.courses-articles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  overflow: hidden;
+}
+.courses-article {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--greige);
+}
+.courses-article:first-child { border-top: none; }
+
+/* Toute la ligne sert de case à cocher (grande zone à toucher). */
+.courses-coche {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 58px;
+  padding: 0.6rem 0.9rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.courses-coche:active { background: var(--accent-doux); }
+
+.courses-case {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 2px solid var(--greige-moyen);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+}
+.courses-texte { display: flex; flex-direction: column; min-width: 0; }
+.courses-nom { font-weight: 500; overflow-wrap: anywhere; }
+.courses-quantite { font-weight: 400; color: var(--greige-fonce); }
+
+.courses-modifier {
+  flex: none;
+  width: 54px;
+  border: none;
+  border-left: 1px solid var(--greige);
+  background: transparent;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.courses-modifier:active { background: var(--accent-doux); }
+
+/* ---------- Articles cochés ---------- */
+.courses-article.coche .courses-case {
+  background: var(--succes);
+  border-color: var(--succes);
+}
+.courses-article.coche .courses-nom {
+  text-decoration: line-through;
+  color: var(--greige-fonce);
+}
+
+/* ---------- Modification d'un article ---------- */
+.courses-edition { width: 100%; padding: 0.8rem; }
+.courses-boutons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.courses-boutons .bouton { flex: 1; }
