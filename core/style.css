@@ -31,6 +31,11 @@
 
 * { box-sizing: border-box; }
 
+/* Pas de zoom quand on touche l'écran deux fois rapidement
+   (iPhone) : deux appuis rapides = deux appuis normaux.
+   Le zoom à deux doigts reste possible. */
+html, body, * { touch-action: manipulation; }
+
 html, body {
   margin: 0;
   background: var(--fond);

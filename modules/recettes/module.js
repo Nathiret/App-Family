@@ -218,6 +218,7 @@ function aller(chemin, remplacer = false) {
 
 // -------------------------------------------------------------
 //  Photos : réduction, envoi, liens temporaires
+//  (les vignettes servent aussi au module Repas)
 // -------------------------------------------------------------
 //  Chaque photo existe en deux tailles dans le stockage :
 //    <foyer>/<numéro>.jpg           (fiche, ~150 Ko)
@@ -226,7 +227,7 @@ function aller(chemin, remplacer = false) {
 //  demande un lien temporaire (valable 7 jours), gardé sur le
 //  téléphone pour ne pas retélécharger la photo à chaque fois.
 // -------------------------------------------------------------
-const cheminVignette = (chemin) => chemin.replace(/\.jpg$/, '-vignette.jpg');
+export const cheminVignette = (chemin) => chemin.replace(/\.jpg$/, '-vignette.jpg');
 
 function lireImage(fichier) {
   return new Promise((ok, ko) => {
@@ -273,13 +274,13 @@ function enregistrerLiens() {
 }
 
 /** Lien déjà connu et encore valable (ou null). */
-function lienConnu(chemin) {
+export function lienConnu(chemin) {
   const l = liens[chemin];
   return l && l.expire > Date.now() ? l.url : null;
 }
 
 /** Renvoie les liens temporaires des photos demandées { chemin: lien }. */
-async function liensPhotos(supabase, chemins) {
+export async function liensPhotos(supabase, chemins) {
   const manquants = [...new Set(chemins)].filter((c) => !lienConnu(c));
   if (manquants.length) {
     const { data, error } = await supabase.storage.from(PHOTOS).createSignedUrls(manquants, DUREE_LIEN);
@@ -291,7 +292,7 @@ async function liensPhotos(supabase, chemins) {
   return Object.fromEntries(chemins.map((c) => [c, lienConnu(c)]));
 }
 
-function oublierLien(chemin) {
+export function oublierLien(chemin) {
   delete liens[chemin];
   enregistrerLiens();
 }

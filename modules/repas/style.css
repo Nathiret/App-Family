@@ -190,7 +190,7 @@ a.bouton { text-decoration: none; }
 .repas-plats .glisse-ligne { border-top-color: var(--accent-doux); }
 .repas-ligne .glisse-avant {
   min-height: 46px;
-  gap: 0.5rem;
+  gap: 0.55rem;
   padding: 0.3rem 0.3rem 0.3rem 0.1rem;
 }
 .repas-icone {
@@ -199,6 +199,32 @@ a.bouton { text-decoration: none; }
   text-align: center;
   font-size: 1.15rem;
   line-height: 1;
+}
+/* Petite case : photo de la recette (ou son icône) */
+.repas-vignette {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--accent-doux);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  line-height: 1;
+  overflow: hidden;
+}
+.repas-vignette img,
+.repas-choix-icone img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.repas-vignette-restes {
+  background: transparent;
+  color: var(--greige-fonce);
+  font-size: 1.2rem;
 }
 .repas-texte {
   flex: 1;
@@ -220,7 +246,6 @@ a.bouton { text-decoration: none; }
   color: var(--greige-fonce);
   line-height: 1.3;
 }
-.repas-ligne-restes .repas-icone { color: var(--greige-fonce); font-size: 1.2rem; }
 .repas-ligne-restes .repas-titre { font-weight: 400; font-style: italic; color: var(--greige-fonce); }
 .repas-ligne .glisse-action { font-size: 0.8rem; line-height: 1.2; padding: 0 0.3rem; }
 
@@ -397,6 +422,7 @@ a.bouton { text-decoration: none; }
   align-items: center;
   justify-content: center;
   font-size: 1.3rem;
+  overflow: hidden;
 }
 .repas-choix-ligne.actuelle .repas-choix-icone { background: var(--surface); }
 .repas-choix-actuel {

@@ -25,7 +25,10 @@
 
 import { h, vider, compteur } from '../../core/ui.js';
 import { ligneGlissable, fermerLigneOuverte } from '../../core/glisser.js';
-import { chargerRecettes, CATEGORIES, PERSONNES_PAR_DEFAUT } from '../recettes/module.js';
+import {
+  chargerRecettes, CATEGORIES, PERSONNES_PAR_DEFAUT,
+  cheminVignette, lienConnu, liensPhotos, oublierLien,
+} from '../recettes/module.js';
 
 
 // -------------------------------------------------------------
@@ -115,6 +118,46 @@ function formaterDuree(minutes) {
 
 // Ordre des plats dans un créneau : position, puis date d'ajout.
 const trierPlats = (a, b) => (a.position - b.position) || String(a.cree_le).localeCompare(String(b.cree_le));
+
+// ---------- Vignettes photo des recettes --------------------
+//  Même photo que dans la liste des recettes (petite version).
+//  Les liens manquants sont demandés tous ensemble, juste après
+//  l'affichage (une seule requête).
+let vignettesEnAttente = [];
+
+/** Petite case carrée : photo de la recette, sinon son icône. */
+function vignette(r, classe) {
+  const icone = r ? categorie(r.categorie).icone : ICONE_SANS_RECETTE;
+  const caseVignette = h('span', { class: classe, 'aria-hidden': 'true' });
+  if (!r || !r.photo) {
+    caseVignette.append(icone);
+    return caseVignette;
+  }
+  const chemin = cheminVignette(r.photo);
+  const image = h('img', { alt: '', decoding: 'async' });
+  image.addEventListener('error', () => { oublierLien(chemin); image.replaceWith(icone); });
+  const deja = lienConnu(chemin);
+  if (deja) image.src = deja;
+  else vignettesEnAttente.push({ chemin, image, icone });
+  caseVignette.append(image);
+  return caseVignette;
+}
+
+async function chargerVignettes(supabase) {
+  const enAttente = vignettesEnAttente;
+  vignettesEnAttente = [];
+  if (!enAttente.length) return;
+  try {
+    const liens = await liensPhotos(supabase, enAttente.map((v) => v.chemin));
+    for (const v of enAttente) {
+      if (liens[v.chemin]) v.image.src = liens[v.chemin];
+      else v.image.replaceWith(v.icone);
+    }
+  } catch (e) {
+    console.warn('Repas : vignettes indisponibles', e);
+    for (const v of enAttente) v.image.replaceWith(v.icone);
+  }
+}
 
 function chargerStyle() {
   if (document.querySelector('link[data-module="repas"]')) return;
@@ -280,6 +323,7 @@ async function afficherPlanning(zone, contexte) {
 
     vider(zoneBas);
     if (cetteSemaine.length && precedente.length) zoneBas.append(boutonCopier(false));
+    chargerVignettes(supabase);
     zoneBas.append(
       h('p', { class: 'petit centre repas-astuce' },
         'Astuce : appuie sur un plat pour le modifier, fais-le glisser vers la gauche pour le retirer.')
@@ -339,7 +383,7 @@ async function afficherPlanning(zone, contexte) {
     return ligneGlissable({
       classe: 'repas-ligne',
       contenu: [
-        h('span', { class: 'repas-icone', 'aria-hidden': 'true' }, r ? categorie(r.categorie).icone : ICONE_SANS_RECETTE),
+        vignette(r, 'repas-vignette'),
         h('span', { class: 'repas-texte' },
           h('span', { class: 'repas-titre' }, p.titre),
           details ? h('span', { class: 'repas-details' }, details) : null
@@ -356,7 +400,7 @@ async function afficherPlanning(zone, contexte) {
     return ligneGlissable({
       classe: 'repas-ligne repas-ligne-restes',
       contenu: [
-        h('span', { class: 'repas-icone', 'aria-hidden': 'true' }, ICONE_RESTES),
+        h('span', { class: 'repas-vignette repas-vignette-restes', 'aria-hidden': 'true' }, ICONE_RESTES),
         h('span', { class: 'repas-texte' },
           h('span', { class: 'repas-titre' }, `Restes : ${source.titre}`),
           h('span', { class: 'repas-details' }, pluriel(source.restes, 'portion', 'portions'))
@@ -800,7 +844,7 @@ async function afficherChoix(zone, contexte, cible) {
         type: 'button', class: `repas-choix-ligne${actuelle ? ' actuelle' : ''}`,
         onclick: () => choisir(r, null),
       },
-        h('span', { class: 'repas-choix-icone', 'aria-hidden': 'true' }, categorie(r.categorie).icone),
+        vignette(r, 'repas-choix-icone'),
         h('span', { class: 'repas-texte' },
           h('span', { class: 'repas-titre' }, r.titre),
           h('span', { class: 'repas-details' }, details)
@@ -813,6 +857,11 @@ async function afficherChoix(zone, contexte, cible) {
 
   function dessinerListe() {
     vider(zoneListe);
+    dessinerListeSansVignettes();
+    chargerVignettes(supabase);
+  }
+
+  function dessinerListeSansVignettes() {
     if (!recettes.length) {
       zoneListe.append(
         h('p', { class: 'vide repas-choix-vide' },
