@@ -13,6 +13,8 @@ import { SUPABASE_URL, SUPABASE_CLE_PUBLIQUE } from '../core/config.js';
 const TABLES = [
   'foyer',
   'membres',
+  'articles_courses',
+  'articles_frequents',
 ];
 
 const zone = document.getElementById('resultats');
