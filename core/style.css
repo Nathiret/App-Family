@@ -225,7 +225,9 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
   bottom: calc(1.2rem + var(--bas));
   transform: translate(-50%, 250%);
   opacity: 0;
-  max-width: calc(100vw - 2rem);
+  width: max-content;              /* largeur selon le texte… */
+  max-width: calc(100vw - 2rem);   /* …sans dépasser l'écran */
+  text-align: center;
   padding: 0.8rem 1.1rem;
   border-radius: 14px;
   background: var(--texte);

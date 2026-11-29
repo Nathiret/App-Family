@@ -1,0 +1,957 @@
+// =============================================================
+//  MODULE « TÂCHES »
+// =============================================================
+//  - Tâches ponctuelles ou qui reviennent (tous les N jours,
+//    semaines ou mois ; jours de la semaine au choix ; à partir
+//    de la date prévue ou du jour où c'est fait)
+//  - Confiées à une personne ou à « Tous les deux »
+//  - Date limite, catégorie, tâche importante, notes
+//  - Deux vues : « Mes tâches » (les miennes + celles à deux)
+//    et « Tout le foyer »
+//  - Rangées par date : En retard, Aujourd'hui, Demain, Cette
+//    semaine, Plus tard, Sans date ; puis « Faites » (7 jours)
+//  - Mise à jour en direct sur les deux téléphones
+//
+//  Écrans, selon l'adresse :
+//    #/taches            la liste
+//    #/taches/nouvelle   ajouter une tâche (tous les réglages)
+//    #/taches/<id>       modifier une tâche
+//
+//  Base de données : table « taches » (script supabase/04-taches.sql).
+//  Quand on coche une tâche qui revient, c'est la base qui crée
+//  la suivante (aucun doublon possible, même à deux téléphones).
+//
+//  Les textes affichés sont écrits directement ici : pour en
+//  changer un, cherche la phrase dans ce fichier et modifie-la.
+// =============================================================
+
+import { h, vider, compteur } from '../../core/ui.js';
+import { ligneGlissable, fermerLigneOuverte } from '../../core/glisser.js';
+
+
+// -------------------------------------------------------------
+//  RÉGLAGES
+// -------------------------------------------------------------
+// Catégories. Ne jamais changer un « id » existant (il est
+// enregistré dans la base) ; le nom et l'icône peuvent changer.
+export const CATEGORIES = [
+  { id: 'maison', icone: '🏠', nom: 'Maison et ménage' },
+  { id: 'bricolage', icone: '🔧', nom: 'Bricolage et travaux' },
+  { id: 'enfants', icone: '👶', nom: 'Enfants' },
+  { id: 'administratif', icone: '📄', nom: 'Administratif' },
+  { id: 'voiture', icone: '🚗', nom: 'Voiture' },
+  { id: 'jardin', icone: '🌿', nom: 'Jardin' },
+  { id: 'divers', icone: '📦', nom: 'Divers' },
+];
+
+const JOURS_FAITES_VISIBLES = 7;   // les tâches faites restent visibles 7 jours
+const INTERVALLE_MAX = 99;         // « tous les 99 jours » au maximum
+
+// Texte pour une tâche confiée à tout le monde.
+const TEXTE_TOUS = 'Tous les deux';
+
+// Choix « Répéter ».
+const REPETITIONS = [
+  { id: '', nom: 'Jamais' },
+  { id: 'jour', nom: 'Tous les jours', un: 'jour', plusieurs: 'jours', tous: 'Tous les' },
+  { id: 'semaine', nom: 'Toutes les semaines', un: 'semaine', plusieurs: 'semaines', tous: 'Toutes les' },
+  { id: 'mois', nom: 'Tous les mois', un: 'mois', plusieurs: 'mois', tous: 'Tous les' },
+];
+
+// Jours de la semaine (1 = lundi … 7 = dimanche, comme dans la base).
+const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const JOURS_ABREGES = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+const JOURS_BOUTONS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+// Sections de la liste, dans l'ordre.
+const SECTIONS = [
+  { id: 'retard', nom: 'En retard' },
+  { id: 'aujourdhui', nom: 'Aujourd’hui' },
+  { id: 'demain', nom: 'Demain' },
+  { id: 'semaine', nom: 'Cette semaine' },
+  { id: 'plus-tard', nom: 'Plus tard' },
+  { id: 'sans-date', nom: 'Sans date' },
+];
+
+
+// -------------------------------------------------------------
+//  Dates (toujours à l'heure de l'iPhone, jamais en UTC)
+// -------------------------------------------------------------
+const deux = (n) => String(n).padStart(2, '0');
+
+/** Date → texte « 2026-11-30 » (format de la base). */
+function versTexte(d) {
+  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+}
+/** Texte « 2026-11-30 » → date (à midi, pour éviter les soucis d'heure d'été). */
+function lireDate(texte) {
+  const [a, m, j] = texte.split('-').map(Number);
+  return new Date(a, m - 1, j, 12);
+}
+function ajouterJours(texte, n) {
+  const d = lireDate(texte);
+  d.setDate(d.getDate() + n);
+  return versTexte(d);
+}
+const aujourdhui = () => versTexte(new Date());
+const indexJour = (texte) => (lireDate(texte).getDay() + 6) % 7;   // 0 = lundi
+const numeroJour = (texte) => indexJour(texte) + 1;                // 1 = lundi … 7 = dimanche
+const dateValide = (texte) => /^\d{4}-\d{2}-\d{2}$/.test(texte || '') && !Number.isNaN(lireDate(texte).getTime());
+
+/** « jeu. 10 déc. » (avec l'année si ce n'est pas cette année). */
+function dateCourte(texte) {
+  const d = lireDate(texte);
+  const options = { weekday: 'short', day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) options.year = 'numeric';
+  return d.toLocaleDateString('fr-BE', options);
+}
+/** « aujourd'hui », « demain », « hier », « jeudi », « jeu. 10 déc. » */
+function dateRelative(texte) {
+  const auj = aujourdhui();
+  if (texte === auj) return 'aujourd’hui';
+  if (texte === ajouterJours(auj, 1)) return 'demain';
+  if (texte === ajouterJours(auj, -1)) return 'hier';
+  if (texte > auj && texte <= ajouterJours(auj, 6)) return JOURS[indexJour(texte)].toLowerCase();
+  return dateCourte(texte);
+}
+const majuscule = (texte) => texte.charAt(0).toUpperCase() + texte.slice(1);
+
+
+// -------------------------------------------------------------
+//  Petits outils
+// -------------------------------------------------------------
+const COLONNES = 'id, titre, notes, categorie, assigne_a, echeance, importante, fait, fait_le, fait_par, ' +
+  'repetition, intervalle, jours_semaine, depuis_fait, serie_debut, precedente_id, cree_le';
+
+const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+const categorie = (id) => CATEGORIES.find((c) => c.id === id) || null;
+const repetition = (id) => REPETITIONS.find((r) => r.id === (id || '')) || REPETITIONS[0];
+
+/** « mar. et ven. » */
+function texteJours(jours) {
+  const noms = [...jours].sort((a, b) => a - b).map((j) => JOURS_ABREGES[j - 1]);
+  if (noms.length <= 1) return noms.join('');
+  return `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
+}
+
+/** Texte court de la répétition : « chaque semaine », « tous les 15 jours »… */
+function texteRepetition(t) {
+  if (!t.repetition) return '';
+  const n = t.intervalle || 1;
+  const jours = t.repetition === 'semaine' && !t.depuis_fait && t.jours_semaine && t.jours_semaine.length
+    ? t.jours_semaine : null;
+  if (t.repetition === 'jour') return n === 1 ? 'chaque jour' : `tous les ${n} jours`;
+  if (t.repetition === 'mois') return n === 1 ? 'chaque mois' : `tous les ${n} mois`;
+  if (jours && jours.length === 7 && n === 1) return 'chaque jour';
+  if (jours) return n === 1 ? texteJours(jours) : `toutes les ${n} semaines, ${texteJours(jours)}`;
+  return n === 1 ? 'chaque semaine' : `toutes les ${n} semaines`;
+}
+
+// Ordre dans une section : importantes d'abord, puis date, puis ajout.
+const trierTaches = (a, b) =>
+  (Number(b.importante) - Number(a.importante)) ||
+  String(a.echeance || '9999').localeCompare(String(b.echeance || '9999')) ||
+  String(a.cree_le).localeCompare(String(b.cree_le));
+
+function sectionDe(t) {
+  const auj = aujourdhui();
+  if (!t.echeance) return 'sans-date';
+  if (t.echeance < auj) return 'retard';
+  if (t.echeance === auj) return 'aujourdhui';
+  if (t.echeance === ajouterJours(auj, 1)) return 'demain';
+  if (t.echeance <= ajouterJours(auj, 6 - indexJour(auj))) return 'semaine';
+  return 'plus-tard';
+}
+
+function chargerStyle() {
+  if (document.querySelector('link[data-module="taches"]')) return;
+  document.head.append(h('link', { rel: 'stylesheet', href: 'modules/taches/style.css', 'data-module': 'taches' }));
+}
+
+function aller(chemin, remplacer = false) {
+  if (remplacer) location.replace(`#/${chemin}`);
+  else location.hash = `#/${chemin}`;
+}
+
+// Préférence de vue gardée sur ce téléphone (« mes » ou « foyer »).
+function lireVue() {
+  try { return localStorage.getItem('taches-vue') === 'foyer' ? 'foyer' : 'mes'; } catch (e) { return 'mes'; }
+}
+function ecrireVue(vue) {
+  try { localStorage.setItem('taches-vue', vue); } catch (e) { /* sans importance */ }
+}
+
+
+// -------------------------------------------------------------
+//  Données gardées en mémoire entre deux écrans
+// -------------------------------------------------------------
+const etat = {
+  vue: lireVue(),        // 'mes' ou 'foyer'
+  filtre: 'toutes',      // 'toutes', 'importantes' ou un id de catégorie
+  taches: [],            // tâches à faire + faites depuis 7 jours
+  charge: false,
+  membres: [],           // [{ user_id, prenom_affiche }]
+  faitesOuvertes: false, // section « Faites » dépliée ?
+  defilement: 0,         // position de défilement de la liste
+  brouillon: null,       // pré-remplissage du formulaire (titre…)
+};
+let nettoyagePrecedent = null;
+
+async function chargerTaches(supabase) {
+  const depuis = new Date(Date.now() - JOURS_FAITES_VISIBLES * 24 * 3600 * 1000).toISOString();
+  const { data, error } = await supabase.from('taches')
+    .select(COLONNES)
+    .or(`fait.eq.false,fait_le.gte.${depuis}`);
+  if (error) throw error;
+  etat.taches = data;
+  etat.charge = true;
+}
+
+async function chargerMembres(supabase) {
+  const { data, error } = await supabase.from('membres').select('user_id, prenom_affiche');
+  if (error) throw error;
+  etat.membres = data;
+}
+
+function memoriser(ligne) {
+  const i = etat.taches.findIndex((t) => t.id === ligne.id);
+  if (i >= 0) etat.taches[i] = ligne;
+  else etat.taches.push(ligne);
+}
+
+/** Les personnes, la personne connectée en premier. */
+function personnes(moi) {
+  return [...etat.membres].sort((a, b) => (b.user_id === moi) - (a.user_id === moi));
+}
+function nomPersonne(id, moi) {
+  if (!id) return etat.membres.length > 2 ? 'Tout le monde' : TEXTE_TOUS;
+  const m = etat.membres.find((x) => x.user_id === id);
+  if (m && m.prenom_affiche) return m.prenom_affiche;
+  return id === moi ? 'Moi' : 'Autre membre';
+}
+
+
+export default {
+  id: 'taches',
+  nom: 'Tâches',
+  icone: '✅',
+  ordre: 5,
+
+  async afficher(zone, contexte) {
+    chargerStyle();
+    if (nettoyagePrecedent) nettoyagePrecedent();
+    const [, premier] = location.hash.replace(/^#\/?/, '').split('/');
+    if (premier === 'nouvelle') return afficherFormulaire(zone, contexte, null);
+    if (premier) return afficherFormulaire(zone, contexte, premier);
+    return afficherListe(zone, contexte);
+  },
+};
+
+
+// =============================================================
+//  ÉCRAN 1 — LA LISTE
+// =============================================================
+async function afficherListe(zone, contexte) {
+  const { supabase, message } = contexte;
+  const moi = contexte.utilisateur.id;
+  const enCours = new Set();   // tâches en train d'être cochées
+
+  // ---------- Vues : Mes tâches | Tout le foyer ---------------
+  const boutonMes = h('button', { type: 'button', class: 'taches-vue', onclick: () => changerVue('mes') });
+  const boutonFoyer = h('button', { type: 'button', class: 'taches-vue', onclick: () => changerVue('foyer') });
+  const vues = h('div', { class: 'taches-vues', role: 'group', 'aria-label': 'Vue' }, boutonMes, boutonFoyer);
+
+  // ---------- Ajout rapide ------------------------------------
+  const champ = h('input', {
+    type: 'text', class: 'taches-champ-rapide', maxlength: 120, autocomplete: 'off',
+    autocapitalize: 'sentences', enterkeyhint: 'done', placeholder: 'Ajouter une tâche…',
+    'aria-label': 'Nouvelle tâche',
+  });
+  const boutonPlus = h('button', {
+    type: 'button', class: 'bouton principal taches-plus', 'aria-label': 'Nouvelle tâche avec tous les réglages',
+    onclick: () => ouvrirNouvelle(),
+  });
+  const zoneRapide = h('div', { class: 'taches-rapide' });
+  const ajout = h('div', { class: 'taches-ajout' }, champ, boutonPlus);
+
+  champ.addEventListener('input', dessinerRapide);
+  champ.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (champ.value.trim()) ajouterRapide(null);
+    }
+  });
+
+  const zoneFiltres = h('div', { class: 'taches-puces', role: 'group', 'aria-label': 'Filtres' });
+  const zoneListe = h('div', { class: 'taches-liste' });
+  const zoneBas = h('div', {});
+  zone.append(vues, ajout, zoneRapide, zoneFiltres, zoneListe, zoneBas);
+
+  function dessinerRapide() {
+    vider(zoneRapide);
+    if (!champ.value.trim()) return;
+    const auj = aujourdhui();
+    const puce = (texte, action, classe = '') =>
+      h('button', { type: 'button', class: `taches-puce taches-puce-rapide ${classe}`.trim(), onclick: action }, texte);
+    zoneRapide.append(
+      puce('+ Aujourd’hui', () => ajouterRapide(auj)),
+      puce('+ Demain', () => ajouterRapide(ajouterJours(auj, 1))),
+      puce('+ Sans date', () => ajouterRapide(null)),
+      puce('Plus d’options…', () => ouvrirNouvelle(), 'options')
+    );
+  }
+
+  /** Tâches de la vue choisie (mes tâches = les miennes + celles à deux). */
+  const tachesDeLaVue = () =>
+    etat.vue === 'mes' ? etat.taches.filter((t) => !t.assigne_a || t.assigne_a === moi) : etat.taches;
+
+  // ---------- Dessin complet ----------------------------------
+  function dessiner() {
+    if (!zoneListe.isConnected) return;
+    fermerLigneOuverte();
+    const mes = etat.taches.filter((t) => !t.fait && (!t.assigne_a || t.assigne_a === moi)).length;
+    const foyer = etat.taches.filter((t) => !t.fait).length;
+    const remplir = (bouton, texte, n, actif) => {
+      vider(bouton);
+      bouton.append(texte, n ? h('span', { class: 'taches-vue-nombre' }, String(n)) : null);
+      bouton.classList.toggle('actif', actif);
+      bouton.setAttribute('aria-pressed', actif ? 'true' : 'false');
+    };
+    remplir(boutonMes, 'Mes tâches', mes, etat.vue === 'mes');
+    remplir(boutonFoyer, 'Tout le foyer', foyer, etat.vue === 'foyer');
+
+    const deLaVue = tachesDeLaVue();
+    const aFaire = deLaVue.filter((t) => !t.fait);
+
+    // Filtres : seulement ce qui existe dans la vue.
+    const choix = [{ id: 'toutes', nom: 'Toutes' }];
+    if (aFaire.some((t) => t.importante)) choix.push({ id: 'importantes', nom: '❗ Importantes' });
+    for (const c of CATEGORIES) {
+      if (deLaVue.some((t) => t.categorie === c.id)) choix.push({ id: c.id, nom: `${c.icone} ${c.nom}` });
+    }
+    if (!choix.some((c) => c.id === etat.filtre)) etat.filtre = 'toutes';
+    vider(zoneFiltres);
+    if (choix.length > 1) {
+      for (const c of choix) {
+        zoneFiltres.append(h('button', {
+          type: 'button',
+          class: `taches-puce${c.id === etat.filtre ? ' actif' : ''}`,
+          'aria-pressed': c.id === etat.filtre ? 'true' : 'false',
+          onclick: () => { etat.filtre = c.id; dessiner(); },
+        }, c.nom));
+      }
+    }
+
+    const filtrer = (liste) => {
+      if (etat.filtre === 'toutes') return liste;
+      if (etat.filtre === 'importantes') return liste.filter((t) => t.importante);
+      return liste.filter((t) => t.categorie === etat.filtre);
+    };
+    const visibles = filtrer(aFaire);
+    const faites = filtrer(deLaVue.filter((t) => t.fait))
+      .sort((a, b) => String(b.fait_le).localeCompare(String(a.fait_le)));
+
+    vider(zoneListe);
+    if (!visibles.length) {
+      zoneListe.append(
+        etat.filtre === 'toutes'
+          ? h('div', { class: 'carte taches-vide' },
+              h('p', { class: 'taches-vide-titre' }, 'Rien à faire pour l’instant 🎉'),
+              h('p', { class: 'petit' }, 'Écris une tâche ci-dessus pour l’ajouter.'))
+          : h('p', { class: 'vide taches-vide-filtre' }, 'Aucune tâche à faire avec ce filtre.')
+      );
+    }
+    for (const s of SECTIONS) {
+      const liste = visibles.filter((t) => sectionDe(t) === s.id).sort(trierTaches);
+      if (!liste.length) continue;
+      zoneListe.append(
+        h('section', { class: `taches-section taches-section-${s.id}` },
+          h('h3', { class: 'taches-section-titre' }, s.nom, h('span', { class: 'taches-section-nombre' }, String(liste.length))),
+          h('ul', { class: 'glisse-liste' }, liste.map((t) => ligneTache(t, s.id)))
+        )
+      );
+    }
+
+    if (faites.length) {
+      const details = h('details', { class: 'taches-faites' },
+        h('summary', {}, 'Faites', h('span', { class: 'taches-section-nombre' }, String(faites.length))),
+        h('ul', { class: 'glisse-liste' }, faites.map((t) => ligneTache(t, 'faites'))),
+        h('p', { class: 'petit taches-faites-aide' },
+          `Les tâches faites disparaissent de la liste après ${JOURS_FAITES_VISIBLES} jours.`)
+      );
+      details.open = etat.faitesOuvertes;
+      details.addEventListener('toggle', () => { etat.faitesOuvertes = details.open; });
+      zoneListe.append(details);
+    }
+
+    vider(zoneBas);
+    if (etat.taches.length) {
+      zoneBas.append(h('p', { class: 'petit centre taches-astuce' },
+        'Astuce : touche le rond pour cocher, la tâche pour la modifier, et fais-la glisser vers la gauche pour la reporter ou la supprimer.'));
+    }
+  }
+
+  function ligneTache(t, section) {
+    const details = [];
+    if (section === 'faites') {
+      const quand = t.fait_le ? dateRelative(versTexte(new Date(t.fait_le))) : '';
+      const qui = t.fait_par ? ` par ${nomPersonne(t.fait_par, moi)}` : '';
+      details.push(`faite ${quand}${qui}`.trim());
+    } else if (t.echeance && !['aujourdhui', 'demain'].includes(section)) {
+      details.push(section === 'semaine' ? dateRelative(t.echeance) : majuscule(dateRelative(t.echeance)));
+    }
+    if (etat.vue === 'foyer' || !t.assigne_a) {
+      if (section !== 'faites') details.push(nomPersonne(t.assigne_a, moi));
+    }
+    if (t.repetition) details.push(`↻ ${texteRepetition(t)}`);
+    if (t.notes) details.push('📝');
+    const cat = categorie(t.categorie);
+
+    const zoneCase = h('span', { class: 'taches-case-zone', 'aria-hidden': 'true' }, h('span', { class: 'taches-case' }));
+    const actions = [];
+    const reporter = !t.fait && (!t.echeance || t.echeance <= aujourdhui());
+    if (reporter) actions.push({ texte: 'Demain', onclick: () => reporterADemain(t) });
+    actions.push({ texte: 'Supprimer', classe: 'supprimer', onclick: () => supprimer(t) });
+
+    let cible = null;   // endroit touché (le rond ou le reste de la ligne)
+    const li = ligneGlissable({
+      classe: ['taches-ligne', t.fait ? 'faite' : '', t.importante && !t.fait ? 'importante' : ''].filter(Boolean).join(' '),
+      contenu: [
+        zoneCase,
+        h('span', { class: 'taches-texte' },
+          h('span', { class: 'taches-titre' },
+            t.importante && !t.fait ? h('span', { class: 'taches-important', 'aria-label': 'Importante' }, '!') : null,
+            t.titre),
+          details.length || cat
+            ? h('span', { class: 'taches-details' },
+                cat ? h('span', { class: 'taches-details-icone', 'aria-hidden': 'true' }, cat.icone) : null,
+                details.join(' · '))
+            : null
+        ),
+      ],
+      actions,
+      onAppui: () => {
+        if (cible && zoneCase.contains(cible)) basculer(t, li);
+        else ouvrir(t);
+      },
+    });
+    li.addEventListener('pointerdown', (ev) => { cible = ev.target; }, true);
+    li.addEventListener('keydown', () => { cible = null; }, true);
+    const bouton = li.querySelector('.glisse-avant');
+    if (bouton) bouton.setAttribute('aria-label', `${t.titre}${t.fait ? ' (faite)' : ''}. Touche le rond pour ${t.fait ? 'la remettre à faire' : 'cocher'}.`);
+    return li;
+  }
+
+  // ---------- Actions -----------------------------------------
+  function changerVue(vue) {
+    if (etat.vue === vue) return;
+    etat.vue = vue;
+    ecrireVue(vue);
+    dessiner();
+  }
+
+  function ouvrir(t) {
+    etat.defilement = window.scrollY;
+    aller(`taches/${t.id}`);
+  }
+
+  function ouvrirNouvelle() {
+    const titre = champ.value.trim();
+    etat.brouillon = {
+      titre,
+      assigne_a: etat.vue === 'mes' ? moi : null,
+      categorie: categorie(etat.filtre) ? etat.filtre : null,
+      importante: etat.filtre === 'importantes',
+    };
+    etat.defilement = window.scrollY;
+    aller('taches/nouvelle');
+  }
+
+  async function ajouterRapide(echeance) {
+    const titre = champ.value.trim();
+    if (!titre) return;
+    const donnees = {
+      titre,
+      echeance,
+      assigne_a: etat.vue === 'mes' ? moi : null,
+      categorie: categorie(etat.filtre) ? etat.filtre : null,
+      importante: etat.filtre === 'importantes',
+    };
+    champ.value = '';
+    dessinerRapide();
+    const { data, error } = await supabase.from('taches').insert(donnees).select(COLONNES).single();
+    if (error) {
+      champ.value = titre;
+      dessinerRapide();
+      return message(`La tâche n’a pas pu être ajoutée : ${error.message}`, 'erreur');
+    }
+    memoriser(data);
+    dessiner();
+    message(`Tâche ajoutée ✅${echeance ? ` (${dateRelative(echeance)})` : ''}`, 'succes');
+  }
+
+  async function basculer(t, li) {
+    if (enCours.has(t.id)) return;
+    enCours.add(t.id);
+    const fait = !t.fait;
+    const avant = { fait: t.fait, fait_le: t.fait_le, fait_par: t.fait_par };
+    Object.assign(t, { fait, fait_le: fait ? new Date().toISOString() : null, fait_par: fait ? moi : null });
+    li.classList.toggle('faite', fait);
+    li.classList.toggle('importante', t.importante && !fait);
+    const pause = new Promise((r) => setTimeout(r, 450));   // le temps de voir la coche
+
+    const { error } = await supabase.from('taches').update({ fait }).eq('id', t.id);
+    await pause;
+    enCours.delete(t.id);
+    if (error) {
+      Object.assign(t, avant);
+      dessiner();
+      return message(`Impossible d’enregistrer : ${error.message}`, 'erreur');
+    }
+    dessiner();
+    if (!t.repetition) {
+      message(fait ? `« ${t.titre} » faite ✅` : `« ${t.titre} » remise à faire`, fait ? 'succes' : 'info');
+      return;
+    }
+    // Tâche qui revient : la base a créé (ou retiré) la suivante.
+    try {
+      await chargerTaches(supabase);
+      dessiner();
+    } catch (e) {
+      console.error('Tâches : rechargement impossible', e);
+    }
+    const suivante = etat.taches.find((x) => x.precedente_id === t.id);
+    if (fait) {
+      message(suivante
+        ? `« ${t.titre} » faite ✅ · prochaine fois ${dateRelative(suivante.echeance)}`
+        : `« ${t.titre} » faite ✅`, 'succes');
+    } else {
+      message(`« ${t.titre} » remise à faire`);
+    }
+  }
+
+  async function reporterADemain(t) {
+    const demain = ajouterJours(aujourdhui(), 1);
+    const avant = t.echeance;
+    t.echeance = demain;
+    dessiner();
+    const { error } = await supabase.from('taches').update({ echeance: demain }).eq('id', t.id);
+    if (error) {
+      t.echeance = avant;
+      dessiner();
+      return message(`Impossible de reporter : ${error.message}`, 'erreur');
+    }
+    message(`« ${t.titre} » reportée à demain`, 'succes');
+  }
+
+  async function supprimer(t) {
+    if (t.repetition && !t.fait && !confirm(
+      `Supprimer « ${t.titre} » ?\n\nC’est une tâche qui revient (${texteRepetition(t)}) : elle ne reviendra plus.`)) return;
+    etat.taches = etat.taches.filter((x) => x.id !== t.id);
+    dessiner();
+    const { error } = await supabase.from('taches').delete().eq('id', t.id);
+    if (error) {
+      message(error.message, 'erreur');
+      return rechargerBientot();
+    }
+    message(`« ${t.titre} » supprimée`, 'succes');
+  }
+
+  // ---------- Chargement et synchro en direct -----------------
+  let minuteur = null;
+  function rechargerBientot() {
+    clearTimeout(minuteur);
+    minuteur = setTimeout(async () => {
+      try {
+        await chargerTaches(supabase);
+        dessiner();
+      } catch (e) {
+        console.error('Tâches : rechargement impossible', e);
+      }
+    }, 300);
+  }
+
+  const revenir = etat.defilement;
+  etat.defilement = 0;
+  if (etat.charge) {
+    // Déjà en mémoire (retour du formulaire) : affichage immédiat,
+    // puis mise à jour en arrière-plan.
+    dessiner();
+    requestAnimationFrame(() => window.scrollTo(0, revenir));
+    Promise.all([chargerTaches(supabase), chargerMembres(supabase)])
+      .then(dessiner)
+      .catch((e) => console.error('Tâches : rechargement impossible', e));
+  } else {
+    zoneListe.append(h('p', { class: 'chargement' }, 'Chargement…'));
+    try {
+      await Promise.all([chargerTaches(supabase), chargerMembres(supabase)]);
+      dessiner();
+    } catch (e) {
+      vider(zoneListe);
+      zoneListe.append(h('p', { class: 'vide' }, 'Impossible de charger les tâches. Vérifie ta connexion.'));
+      message(e.message, 'erreur');
+    }
+  }
+
+  const canal = supabase
+    .channel('taches-liste')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'taches' }, rechargerBientot)
+    .subscribe((etatCanal) => {
+      if (etatCanal === 'CHANNEL_ERROR' || etatCanal === 'TIMED_OUT') {
+        console.warn('Tâches : synchro en direct indisponible', etatCanal);
+      }
+    });
+
+  // Retour au premier plan (iPhone) : on recharge (et si le jour a
+  // changé pendant la nuit, les sections sont remises à jour).
+  const auRetour = () => {
+    if (document.visibilityState === 'visible') rechargerBientot();
+  };
+  document.addEventListener('visibilitychange', auRetour);
+
+  function nettoyer() {
+    supabase.removeChannel(canal);
+    document.removeEventListener('visibilitychange', auRetour);
+    window.removeEventListener('hashchange', nettoyer);
+    clearTimeout(minuteur);
+    nettoyagePrecedent = null;
+  }
+  window.addEventListener('hashchange', nettoyer);
+  nettoyagePrecedent = nettoyer;
+}
+
+
+// =============================================================
+//  ÉCRAN 2 — AJOUTER / MODIFIER UNE TÂCHE
+// =============================================================
+async function afficherFormulaire(zone, contexte, id) {
+  const { supabase, message } = contexte;
+  const moi = contexte.utilisateur.id;
+
+  // La tâche à modifier (en mémoire, sinon dans la base).
+  let existante = null;
+  if (id) {
+    existante = etat.taches.find((t) => t.id === id) || null;
+    if (!existante) {
+      const { data } = await supabase.from('taches').select(COLONNES).eq('id', id).maybeSingle();
+      existante = data || null;
+    }
+    if (!existante) {
+      zone.append(
+        h('div', { class: 'carte' },
+          h('p', {}, 'Cette tâche n’existe plus (elle a peut-être été supprimée sur l’autre téléphone).'),
+          h('a', { class: 'bouton large', href: '#/taches' }, '‹ Retour aux tâches'))
+      );
+      return;
+    }
+  }
+  if (!etat.membres.length) {
+    try { await chargerMembres(supabase); } catch (e) { console.warn('Tâches : membres indisponibles', e); }
+  }
+  const brouillon = existante ? null : (etat.brouillon || {});
+  etat.brouillon = null;
+  const depart = existante || {
+    titre: brouillon.titre || '', notes: '', categorie: brouillon.categorie || null,
+    assigne_a: brouillon.assigne_a === undefined ? moi : brouillon.assigne_a,
+    echeance: null, importante: !!brouillon.importante,
+    repetition: null, intervalle: 1, jours_semaine: null, depuis_fait: false,
+  };
+
+  // Valeurs en cours de saisie
+  let echeance = depart.echeance;
+  let assigne = depart.assigne_a;
+  let rep = depart.repetition || '';
+  let intervalle = depart.intervalle || 1;
+  let jours = depart.jours_semaine && depart.jours_semaine.length ? [...depart.jours_semaine] : [];
+  let joursChoisisALaMain = jours.length > 0;
+  let depuisFait = !!depart.depuis_fait;
+  let modifie = false;
+
+  // ---------- Titre -------------------------------------------
+  const champTitre = h('input', {
+    type: 'text', id: 'tache-titre', maxlength: 120, autocomplete: 'off',
+    autocapitalize: 'sentences', enterkeyhint: 'done', placeholder: 'Ex. : Sortir les poubelles, appeler le pédiatre…',
+  });
+  champTitre.value = depart.titre;
+  champTitre.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); champTitre.blur(); } });
+
+  // ---------- Date limite -------------------------------------
+  const puceDate = (texte, valeur) => h('button', {
+    type: 'button', class: 'taches-puce',
+    onclick: () => choisirDate(valeur()),
+  }, texte);
+  const puceAujourdhui = puceDate('Aujourd’hui', () => aujourdhui());
+  const puceDemain = puceDate('Demain', () => ajouterJours(aujourdhui(), 1));
+  const puceSans = puceDate('Sans date', () => null);
+  const texteAutre = h('span', {}, '📅 Autre date');
+  const champDate = h('input', { type: 'date', class: 'taches-champ-date', 'aria-label': 'Choisir une date' });
+  const puceAutre = h('label', { class: 'taches-puce taches-puce-date' }, texteAutre, champDate);
+  champDate.addEventListener('click', () => {
+    // Sur ordinateur, ouvre le calendrier d'un clic.
+    try { if (champDate.showPicker) champDate.showPicker(); } catch (e) { /* sans importance */ }
+  });
+  champDate.addEventListener('change', () => {
+    if (dateValide(champDate.value)) choisirDate(champDate.value);
+  });
+
+  function choisirDate(valeur) {
+    if (!valeur && rep) {
+      message('Une tâche qui revient a besoin d’une date. Choisis « Jamais » dans « Répéter » pour la retirer.');
+      return;
+    }
+    echeance = valeur;
+    modifie = true;
+    if (rep === 'semaine' && !joursChoisisALaMain && echeance) jours = [numeroJour(echeance)];
+    dessinerDate();
+    dessinerRepetition();
+  }
+
+  function dessinerDate() {
+    const auj = aujourdhui();
+    const demain = ajouterJours(auj, 1);
+    const autre = echeance && echeance !== auj && echeance !== demain;
+    puceAujourdhui.classList.toggle('actif', echeance === auj);
+    puceDemain.classList.toggle('actif', echeance === demain);
+    puceSans.classList.toggle('actif', !echeance);
+    puceAutre.classList.toggle('actif', !!autre);
+    texteAutre.textContent = autre ? `📅 ${majuscule(dateCourte(echeance))}` : '📅 Autre date';
+    champDate.value = echeance || '';
+    for (const [p, actif] of [[puceAujourdhui, echeance === auj], [puceDemain, echeance === demain], [puceSans, !echeance]]) {
+      p.setAttribute('aria-pressed', actif ? 'true' : 'false');
+    }
+  }
+
+  // ---------- Pour qui ----------------------------------------
+  const zonePersonnes = h('div', { class: 'taches-segments', role: 'group', 'aria-label': 'Pour qui' });
+  function dessinerPersonnes() {
+    vider(zonePersonnes);
+    const choix = [...personnes(moi).map((m) => m.user_id), null];
+    zonePersonnes.style.setProperty('--colonnes', String(choix.length));
+    for (const idPersonne of choix) {
+      const actif = (assigne || null) === idPersonne;
+      zonePersonnes.append(h('button', {
+        type: 'button',
+        class: `taches-segment${actif ? ' actif' : ''}`,
+        'aria-pressed': actif ? 'true' : 'false',
+        onclick: () => { assigne = idPersonne; modifie = true; dessinerPersonnes(); },
+      }, nomPersonne(idPersonne, moi)));
+    }
+  }
+
+  // ---------- Catégorie + importante --------------------------
+  const choixCategorie = h('select', { id: 'tache-categorie' },
+    h('option', { value: '' }, 'Sans catégorie'),
+    CATEGORIES.map((c) => h('option', { value: c.id }, `${c.icone} ${c.nom}`)));
+  choixCategorie.value = categorie(depart.categorie) ? depart.categorie : '';
+
+  const caseImportante = h('input', { type: 'checkbox', id: 'tache-importante' });
+  caseImportante.checked = !!depart.importante;
+
+  // ---------- Répéter -----------------------------------------
+  const choixRepetition = h('select', { id: 'tache-repetition' },
+    REPETITIONS.map((r) => h('option', { value: r.id }, r.nom)));
+  choixRepetition.value = rep;
+  const zoneRepetition = h('div', { class: 'taches-repetition' });
+
+  choixRepetition.addEventListener('change', () => {
+    rep = choixRepetition.value;
+    if (rep && !echeance) echeance = aujourdhui();   // une tâche qui revient a toujours une date
+    if (rep === 'semaine' && !joursChoisisALaMain) jours = [numeroJour(echeance)];
+    dessinerDate();
+    dessinerRepetition();
+  });
+
+  const reglageIntervalle = compteur({
+    valeur: intervalle, min: 1, max: INTERVALLE_MAX, etiquette: 'd’intervalle',
+    onChange: (v) => { intervalle = v; modifie = true; dessinerRepetition(); },
+  });
+  const texteTous = h('span', { class: 'taches-intervalle-texte' });
+  const texteUnite = h('span', { class: 'taches-intervalle-texte' });
+
+  const caseDepuisFait = h('input', { type: 'checkbox', id: 'tache-depuis-fait' });
+  caseDepuisFait.checked = depuisFait;
+  caseDepuisFait.addEventListener('change', () => {
+    depuisFait = caseDepuisFait.checked;
+    dessinerRepetition();
+  });
+  const ligneDepuisFait = h('label', { class: 'taches-case-option', for: 'tache-depuis-fait' },
+    caseDepuisFait,
+    h('span', {},
+      'Compter à partir du jour où c’est fait',
+      h('span', { class: 'taches-aide' }, 'Ex. : changer les draps 15 jours après la dernière fois.'))
+  );
+
+  const zoneJours = h('div', { class: 'taches-jours', role: 'group', 'aria-label': 'Jours de la semaine' });
+
+  function dessinerRepetition() {
+    vider(zoneRepetition);
+    const r = repetition(rep);
+    if (!r.id) return;
+    texteTous.textContent = r.tous;
+    texteUnite.textContent = intervalle > 1 ? r.plusieurs : r.un;
+    zoneRepetition.append(
+      h('div', { class: 'taches-intervalle' }, texteTous, reglageIntervalle.el, texteUnite)
+    );
+    if (r.id === 'semaine' && !depuisFait) {
+      vider(zoneJours);
+      JOURS_BOUTONS.forEach((lettre, i) => {
+        const numero = i + 1;
+        const actif = jours.includes(numero);
+        zoneJours.append(h('button', {
+          type: 'button',
+          class: `taches-jour${actif ? ' actif' : ''}`,
+          'aria-pressed': actif ? 'true' : 'false',
+          'aria-label': JOURS[i],
+          onclick: () => {
+            if (actif && jours.length === 1) return message('Garde au moins un jour.');
+            jours = actif ? jours.filter((j) => j !== numero) : [...jours, numero].sort((a, b) => a - b);
+            joursChoisisALaMain = true;
+            modifie = true;
+            dessinerRepetition();
+          },
+        }, lettre));
+      });
+      zoneRepetition.append(zoneJours);
+    }
+    zoneRepetition.append(ligneDepuisFait);
+  }
+
+  // ---------- Notes -------------------------------------------
+  const champNotes = h('textarea', { id: 'tache-notes', rows: 2, maxlength: 2000, placeholder: 'Précisions, numéro à appeler…' });
+  champNotes.value = depart.notes || '';
+  const ajusterNotes = () => {
+    champNotes.style.height = 'auto';
+    champNotes.style.height = `${champNotes.scrollHeight + 2}px`;
+  };
+  champNotes.addEventListener('input', ajusterNotes);
+  requestAnimationFrame(ajusterNotes);
+
+  // ---------- Enregistrer / annuler ---------------------------
+  const boutonEnregistrer = h('button', { type: 'button', class: 'bouton principal' }, existante ? 'Enregistrer' : 'Ajouter');
+  const boutonAnnuler = h('button', { type: 'button', class: 'bouton' }, 'Annuler');
+  const quitter = () => aller('taches', true);
+
+  boutonAnnuler.addEventListener('click', () => {
+    if (modifie && !confirm('Abandonner les modifications ?')) return;
+    quitter();
+  });
+
+  boutonEnregistrer.addEventListener('click', async () => {
+    const titre = champTitre.value.trim();
+    if (!titre) {
+      message('Écris ce qu’il faut faire.', 'erreur');
+      champTitre.focus();
+      return;
+    }
+    let date = echeance;
+    const joursFinal = rep === 'semaine' && !depuisFait ? [...jours].sort((a, b) => a - b) : null;
+    // Toutes les semaines à des jours précis : la date limite
+    // tombe sur le premier jour choisi (à partir de la date prévue).
+    if (joursFinal && joursFinal.length && date) {
+      let essais = 0;
+      while (!joursFinal.includes(numeroJour(date)) && essais < 7) { date = ajouterJours(date, 1); essais += 1; }
+    }
+    const donnees = {
+      titre,
+      notes: champNotes.value.trim(),
+      categorie: choixCategorie.value || null,
+      assigne_a: assigne || null,
+      echeance: date,
+      importante: caseImportante.checked,
+      repetition: rep || null,
+      intervalle: rep ? intervalle : 1,
+      jours_semaine: joursFinal,
+      depuis_fait: rep ? depuisFait : false,
+    };
+    // Le départ de la série (le « rythme ») est redonné seulement
+    // si la date ou la répétition ont changé.
+    const memeJours = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+    const serieChangee = !existante
+      || date !== existante.echeance
+      || (rep || null) !== (existante.repetition || null)
+      || donnees.intervalle !== existante.intervalle
+      || !memeJours(joursFinal, existante.jours_semaine)
+      || donnees.depuis_fait !== existante.depuis_fait;
+    if (serieChangee) donnees.serie_debut = rep ? date : null;
+
+    boutonEnregistrer.disabled = true;
+    boutonEnregistrer.textContent = 'Enregistrement…';
+    const requete = existante
+      ? supabase.from('taches').update(donnees).eq('id', existante.id)
+      : supabase.from('taches').insert(donnees);
+    const { data, error } = await requete.select(COLONNES).single();
+    if (error) {
+      boutonEnregistrer.disabled = false;
+      boutonEnregistrer.textContent = existante ? 'Enregistrer' : 'Ajouter';
+      return message(`Impossible d’enregistrer : ${error.message}`, 'erreur');
+    }
+    memoriser(data);
+    modifie = false;
+    message(existante ? 'Tâche enregistrée ✅' : 'Tâche ajoutée ✅', 'succes');
+    quitter();
+  });
+
+  async function supprimerTache() {
+    const texte = existante.repetition && !existante.fait
+      ? `Supprimer « ${existante.titre} » ?\n\nC’est une tâche qui revient (${texteRepetition(existante)}) : elle ne reviendra plus.`
+      : `Supprimer « ${existante.titre} » ?`;
+    if (!confirm(texte)) return;
+    const { error } = await supabase.from('taches').delete().eq('id', existante.id);
+    if (error) return message(error.message, 'erreur');
+    etat.taches = etat.taches.filter((t) => t.id !== existante.id);
+    message(`« ${existante.titre} » supprimée`, 'succes');
+    quitter();
+  }
+
+  // ---------- Mise en page ------------------------------------
+  const infoFaite = existante && existante.fait
+    ? h('p', { class: 'taches-info-faite' },
+        `✓ Faite ${existante.fait_le ? dateRelative(versTexte(new Date(existante.fait_le))) : ''}` +
+        `${existante.fait_par ? ` par ${nomPersonne(existante.fait_par, moi)}` : ''}`)
+    : null;
+
+  const formulaire = h('div', { class: 'taches-formulaire' },
+    h('a', { class: 'taches-retour', href: '#/taches' }, '‹ Tâches'),
+    h('h2', { class: 'taches-formulaire-titre' }, existante ? 'Modifier la tâche' : 'Nouvelle tâche'),
+    infoFaite,
+
+    h('section', { class: 'carte taches-carte taches-champs' },
+      h('label', { for: 'tache-titre' }, 'À faire'),
+      champTitre,
+      h('label', {}, 'Date limite'),
+      h('div', { class: 'taches-dates' }, puceAujourdhui, puceDemain, puceAutre, puceSans),
+      h('label', {}, 'Pour qui'),
+      zonePersonnes,
+      h('div', { class: 'taches-ligne-champs' },
+        h('div', {}, h('label', { for: 'tache-categorie' }, 'Catégorie'), choixCategorie),
+        h('label', { class: 'taches-case-importante', for: 'tache-importante' },
+          caseImportante, h('span', {}, '❗ Importante'))
+      )
+    ),
+
+    h('section', { class: 'carte taches-carte taches-champs' },
+      h('label', { for: 'tache-repetition' }, 'Répéter'),
+      choixRepetition,
+      zoneRepetition
+    ),
+
+    h('section', { class: 'carte taches-carte taches-champs' },
+      h('label', { for: 'tache-notes' }, 'Notes'),
+      champNotes
+    ),
+
+    existante
+      ? h('button', { type: 'button', class: 'bouton discret large taches-supprimer', onclick: supprimerTache }, '🗑️ Supprimer la tâche')
+      : null,
+
+    h('div', { class: 'taches-barre-bas' }, boutonAnnuler, boutonEnregistrer)
+  );
+  formulaire.addEventListener('input', () => { modifie = true; });
+  formulaire.addEventListener('change', () => { modifie = true; });
+
+  dessinerDate();
+  dessinerPersonnes();
+  dessinerRepetition();
+  zone.append(formulaire);
+  if (!existante && !depart.titre) champTitre.focus();
+}

@@ -1,0 +1,435 @@
+/* =============================================================
+   STYLE DU MODULE « TÂCHES »
+   =============================================================
+   Utilise les couleurs définies en haut de core/style.css.
+   Les lignes « glisser à gauche » et le compteur « − 2 + » ont
+   leur style dans core/style.css.
+   ============================================================= */
+
+a.bouton { text-decoration: none; }
+
+/* ---------- Vues : Mes tâches | Tout le foyer ---------- */
+.taches-vues {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 0.6rem;
+  border-radius: 12px;
+  background: var(--accent-doux);
+}
+.taches-vue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 38px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.taches-vue.actif {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+}
+.taches-vue-nombre {
+  min-width: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--greige);
+  color: var(--texte);
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.taches-vue.actif .taches-vue-nombre { background: var(--accent); color: #fff; }
+
+/* ---------- Ajout rapide : champ + bouton « + » ---------- */
+.taches-ajout {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.taches-ajout input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 0.7rem;
+}
+/* « + » dessiné avec deux petits traits (toujours bien centré) */
+.taches-plus {
+  position: relative;
+  flex: none;
+  width: 42px;
+  min-height: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 0;
+  border-radius: 12px;
+}
+.taches-plus::before,
+.taches-plus::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+.taches-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+
+/* Choix rapides sous le champ (une ligne qui défile) */
+.taches-rapide {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: 0.5rem -1rem 0;
+  padding: 0 1rem 2px;
+  scroll-padding: 0 1rem;
+}
+.taches-rapide:empty { display: none; }
+.taches-rapide::-webkit-scrollbar { display: none; }
+.taches-puce-rapide { background: var(--accent-doux); font-weight: 600; }
+.taches-puce-rapide.options { background: var(--surface); font-weight: 400; color: var(--greige-fonce); }
+
+/* ---------- Puces (filtres, dates) ---------- */
+.taches-puces {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: 0.6rem -1rem 0;
+  padding: 0 1rem 2px;
+  scroll-padding: 0 1rem;
+}
+.taches-puces:empty { display: none; }
+.taches-puces::-webkit-scrollbar { display: none; }
+.taches-puce {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--greige-moyen);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.taches-puce.actif {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.taches-puce:active { transform: scale(0.97); }
+
+/* ---------- Sections ---------- */
+.taches-liste { margin-top: 0.8rem; }
+.taches-section { margin-bottom: 0.8rem; }
+.taches-section-titre,
+.taches-faites summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--greige-fonce);
+  margin: 0 0 0.25rem 0.3rem;
+}
+.taches-section-retard .taches-section-titre { color: var(--erreur); }
+.taches-section-aujourdhui .taches-section-titre { color: var(--accent); }
+.taches-section-nombre {
+  font-weight: 400;
+  color: var(--greige-moyen);
+}
+.taches-section-retard .taches-section-nombre { color: var(--erreur); opacity: 0.7; }
+
+/* ---------- Une tâche ---------- */
+.taches-ligne .glisse-avant {
+  min-height: 50px;
+  gap: 0.6rem;
+  padding: 0.35rem 0.8rem 0.35rem 0;
+}
+/* Le rond : grande zone à toucher sur le bord gauche */
+.taches-case-zone {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 0.1rem 0 0.8rem;
+}
+.taches-case {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--greige-moyen);
+  transition: background 0.15s, border-color 0.15s;
+}
+.taches-ligne.importante .taches-case { border-color: var(--erreur); }
+/* Coche dessinée en CSS */
+.taches-case::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 6px;
+  height: 11px;
+  border-right: 2.5px solid #fff;
+  border-bottom: 2.5px solid #fff;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0);
+  transition: transform 0.15s;
+}
+.taches-ligne.faite .taches-case { background: var(--succes); border-color: var(--succes); }
+.taches-ligne.faite .taches-case::after { transform: translate(-50%, -50%) rotate(45deg) scale(1); }
+
+.taches-texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.taches-titre {
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.taches-important {
+  margin-right: 0.3rem;
+  color: var(--erreur);
+  font-weight: 800;
+}
+.taches-details {
+  font-size: 0.78rem;
+  color: var(--greige-fonce);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.taches-details-icone { margin-right: 0.3rem; }
+.taches-ligne.faite .taches-titre {
+  text-decoration: line-through;
+  color: var(--greige-fonce);
+  font-weight: 400;
+}
+.taches-ligne .glisse-action { font-size: 0.8rem; line-height: 1.2; padding: 0 0.3rem; }
+
+/* ---------- Faites (repliable) ---------- */
+.taches-faites { margin: 1.1rem 0 0.8rem; }
+.taches-faites summary {
+  min-height: 32px;
+  cursor: pointer;
+  list-style: none;
+}
+.taches-faites summary::-webkit-details-marker { display: none; }
+.taches-faites summary::before { content: '▸'; color: var(--greige-moyen); }
+.taches-faites[open] summary::before { content: '▾'; }
+.taches-faites .glisse-liste { opacity: 0.9; }
+.taches-faites-aide { margin: 0.4rem 0 0 0.3rem; }
+
+/* ---------- Liste vide ---------- */
+.taches-vide { text-align: center; padding: 1.4rem 1rem 1.1rem; }
+.taches-vide-titre { font-weight: 600; margin-bottom: 0.2rem; }
+.taches-vide .petit { margin: 0; }
+.taches-vide-filtre { padding: 2rem 1rem; }
+.taches-astuce { margin-top: 0.6rem; }
+
+/* ---------- Formulaire ---------- */
+.taches-retour {
+  display: inline-block;
+  margin: -0.3rem 0 0.3rem;
+  padding: 0.3rem 0;
+  font-size: 0.95rem;
+  text-decoration: none;
+  color: var(--greige-fonce);
+}
+.taches-formulaire-titre { font-size: 1.15rem; margin: 0 0 0.6rem 0.2rem; }
+.taches-info-faite {
+  margin: -0.3rem 0 0.6rem 0.2rem;
+  font-size: 0.88rem;
+  color: var(--succes);
+  font-weight: 600;
+}
+.taches-carte { padding: 0.8rem 0.9rem 0.85rem; }
+
+/* Champs compacts (texte à 17 px pour éviter le zoom de l'iPhone) */
+.taches-champs input[type="text"],
+.taches-champs select {
+  height: 42px;
+  padding: 0 0.7rem;
+}
+.taches-champs textarea {
+  padding: 0.55rem 0.7rem;
+  resize: none;
+  line-height: 1.4;
+}
+.taches-champs label {
+  margin: 0.65rem 0 0.25rem;
+  font-size: 0.8rem;
+}
+.taches-champs > label:first-child { margin-top: 0; }
+
+/* Dates : 4 puces rangées en 2 × 2 */
+.taches-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.taches-dates .taches-puce { justify-content: center; }
+.taches-champs .taches-puce-date {
+  position: relative;
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--texte);
+  overflow: hidden;
+}
+.taches-champs .taches-puce-date.actif { color: #fff; }
+/* Le vrai champ date est invisible, posé sur la puce : un appui
+   ouvre le calendrier de l'iPhone. */
+.taches-champ-date {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  font-size: 17px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Pour qui : boutons côte à côte */
+.taches-segments {
+  display: grid;
+  grid-template-columns: repeat(var(--colonnes, 3), auto);   /* chaque nom garde sa place */
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--accent-doux);
+}
+.taches-segment {
+  min-height: 38px;
+  padding: 0 0.3rem;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.taches-segment.actif {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+}
+
+/* Catégorie + importante sur une ligne */
+.taches-ligne-champs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: end;
+}
+.taches-champs .taches-case-importante,
+.taches-champs .taches-case-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--texte);
+  cursor: pointer;
+}
+.taches-champs .taches-case-importante { height: 42px; white-space: nowrap; }
+.taches-case-importante input,
+.taches-case-option input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* Répéter */
+.taches-repetition:empty { display: none; }
+.taches-intervalle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+.taches-intervalle-texte { font-weight: 500; }
+.taches-jours {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+}
+.taches-jour {
+  height: 40px;
+  border: 1px solid var(--greige-moyen);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--texte);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.taches-jour.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.taches-jour:active { transform: scale(0.95); }
+.taches-champs .taches-case-option { align-items: flex-start; margin-top: 0.8rem; }
+.taches-case-option input { margin-top: 1px; }
+.taches-case-option > span { display: flex; flex-direction: column; line-height: 1.3; }
+.taches-aide { font-size: 0.78rem; color: var(--greige-fonce); margin-top: 0.1rem; }
+
+.taches-supprimer { min-height: 44px; margin: 0 0 0.6rem; }
+
+/* Barre Annuler / Enregistrer collée en bas de l'écran */
+.taches-barre-bas {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.5rem;
+  margin: 0 -1rem calc(-2rem - var(--bas));
+  padding: 0.6rem 1rem calc(0.6rem + var(--bas));
+  background: rgba(244, 239, 232, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--greige);
+}
+.taches-barre-bas .bouton { min-height: 48px; }

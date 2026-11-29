@@ -113,8 +113,10 @@ grant execute on function prive.est_du_foyer(uuid, uuid) to authenticated;
 -- 3) Remplissage automatique avant chaque enregistrement
 --    - Cocher : retient quand et par qui. Décocher : efface.
 --    - Date de départ de la série : reprise de la date limite
---      à la création, ou quand on change la date ou la
---      répétition d'une tâche.
+--      si elle est vide. L'app la redonne quand on change la
+--      répétition dans le formulaire ; un simple report
+--      (« Demain ») ne la change pas, pour garder le rythme
+--      (ex. une tâche du mardi reportée reste une tâche du mardi).
 -- -------------------------------------------------------------
 create or replace function prive.taches_avant_enregistrement()
 returns trigger
@@ -132,14 +134,7 @@ begin
 
   if new.repetition is null then
     new.serie_debut := null;
-  elsif tg_op = 'INSERT' then
-    new.serie_debut := coalesce(new.serie_debut, new.echeance);
-  elsif new.echeance      is distinct from old.echeance
-     or new.repetition    is distinct from old.repetition
-     or new.intervalle    is distinct from old.intervalle
-     or new.jours_semaine is distinct from old.jours_semaine
-     or new.depuis_fait   is distinct from old.depuis_fait
-     or old.serie_debut   is null then
+  elsif new.serie_debut is null then
     new.serie_debut := new.echeance;
   end if;
 
