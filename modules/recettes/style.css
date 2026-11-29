@@ -283,15 +283,17 @@ a.bouton { text-decoration: none; }
   height: 100%;
   object-fit: cover;
 }
-/* Grande photo de la fiche */
+/* Grande photo de la fiche : affichée en entier, dans son format
+   d'origine (jamais coupée ni zoomée), centrée. Une photo en
+   hauteur est limitée à un peu plus de la moitié de l'écran. */
 .recettes-photo {
   display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 280px;
-  object-fit: cover;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 55vh;
+  margin: 0 auto 0.7rem;
   border-radius: var(--rayon);
-  margin: 0 0 0.7rem;
   background: var(--accent-doux);
 }
 /* Photo dans le formulaire */
@@ -321,16 +323,7 @@ a.bouton { text-decoration: none; }
 .recettes-photo-vide:active { background: var(--accent-doux); }
 .recettes-photo-zone .recettes-boutons-ingr { margin-top: 0.5rem; }
 
-/* Sur ordinateur (écran large) : la photo de la fiche est
-   affichée en entier, sans être coupée, et centrée. */
+/* Sur ordinateur (écran large) : photo un peu plus haute au maximum. */
 @media (min-width: 700px) {
-  .recettes-photo {
-    width: auto;
-    max-width: 100%;
-    height: auto;
-    max-height: 460px;
-    aspect-ratio: auto;
-    margin: 0 auto 0.8rem;
-    object-fit: contain;
-  }
+  .recettes-photo { max-height: 460px; margin-bottom: 0.8rem; }
 }
