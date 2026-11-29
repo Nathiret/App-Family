@@ -797,6 +797,7 @@ async function afficherFormulaire(zone, contexte, id) {
         h('button', {
           type: 'button', class: 'bouton discret recettes-bouton-ingr',
           onclick: () => {
+            if (!confirm('Retirer la photo de cette recette ?')) return;
             if (nouvellePhoto) URL.revokeObjectURL(nouvellePhoto.apercu);
             nouvellePhoto = null;
             photoEnregistree = null;

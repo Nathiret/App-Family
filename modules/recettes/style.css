@@ -35,17 +35,32 @@ a.bouton { text-decoration: none; }
   align-items: center;
 }
 .recettes-haut input { flex: 1; min-width: 0; }
+/* Le « + » est dessiné avec deux petits traits (toujours bien
+   centré, quel que soit l'appareil). */
 .recettes-ajouter {
+  position: relative;
   flex: none;
   width: 42px;
   min-height: 42px;
   height: 42px;
   padding: 0;
-  font-size: 1.6rem;
-  font-weight: 400;
+  font-size: 0;
   text-decoration: none;
   border-radius: 12px;
 }
+.recettes-ajouter::before,
+.recettes-ajouter::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+.recettes-ajouter::after { transform: translate(-50%, -50%) rotate(90deg); }
 
 /* ---------- Puces (filtres, suggestions) : une ligne qui défile ---------- */
 .recettes-puces {
@@ -305,3 +320,17 @@ a.bouton { text-decoration: none; }
 }
 .recettes-photo-vide:active { background: var(--accent-doux); }
 .recettes-photo-zone .recettes-boutons-ingr { margin-top: 0.5rem; }
+
+/* Sur ordinateur (écran large) : la photo de la fiche est
+   affichée en entier, sans être coupée, et centrée. */
+@media (min-width: 700px) {
+  .recettes-photo {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 460px;
+    aspect-ratio: auto;
+    margin: 0 auto 0.8rem;
+    object-fit: contain;
+  }
+}
