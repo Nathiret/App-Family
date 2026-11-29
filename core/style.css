@@ -1,0 +1,234 @@
+/* =============================================================
+   STYLE COMMUN — sobre, beige et greige
+   =============================================================
+   Pour changer une couleur, modifie seulement les valeurs
+   ci-dessous (section « Couleurs »). Tout le reste suit.
+   ============================================================= */
+
+:root {
+  /* Couleurs */
+  --fond: #F4EFE8;          /* beige clair (fond de page)       */
+  --surface: #FBF9F5;       /* cartes                            */
+  --greige: #D6CFC5;        /* bordures, séparations             */
+  --greige-moyen: #B5ACA0;  /* éléments secondaires              */
+  --greige-fonce: #7D746A;  /* textes secondaires                */
+  --texte: #3B3731;         /* texte principal                   */
+  --accent: #7A6B5B;        /* boutons principaux (taupe)        */
+  --accent-doux: #E9E1D5;   /* survol, élément actif du menu     */
+  --erreur: #A4473B;
+  --succes: #5E7A55;
+
+  /* Formes */
+  --rayon: 16px;
+  --ombre: 0 1px 3px rgba(59, 55, 49, 0.08), 0 4px 14px rgba(59, 55, 49, 0.05);
+
+  /* Zones de sécurité de l'iPhone (encoche, barre du bas) */
+  --haut: env(safe-area-inset-top, 0px);
+  --bas: env(safe-area-inset-bottom, 0px);
+
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3 { line-height: 1.2; margin: 0 0 0.6em; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.1rem; }
+p { margin: 0 0 0.6em; }
+a { color: var(--accent); }
+
+.petit { font-size: 0.85rem; color: var(--greige-fonce); }
+.doux { color: var(--greige-fonce); }
+.centre { text-align: center; }
+.chargement, .vide { text-align: center; color: var(--greige-fonce); padding: 3rem 1rem; }
+
+/* ---------- Cartes ---------- */
+.carte {
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  padding: 1.1rem 1.1rem 1rem;
+  margin-bottom: 1rem;
+}
+.carte.erreur { border-color: var(--erreur); }
+
+/* ---------- Formulaires ---------- */
+label {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--greige-fonce);
+  margin: 0.8rem 0 0.3rem;
+}
+input, select, textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 17px;            /* évite le zoom automatique de l'iPhone */
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--greige-moyen);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--texte);
+}
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- Boutons (grands, faciles à toucher) ---------- */
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 52px;
+  padding: 0.7rem 1.2rem;
+  border-radius: 14px;
+  border: 1px solid var(--greige-moyen);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bouton.principal { background: var(--accent); border-color: var(--accent); color: #fff; }
+.bouton.discret { background: transparent; color: var(--greige-fonce); }
+.bouton.large { width: 100%; margin-top: 1rem; }
+.bouton:disabled { opacity: 0.6; }
+.bouton:active { transform: scale(0.98); }
+
+.bouton-icone {
+  width: 48px; height: 48px;
+  border: none; background: transparent;
+  font-size: 1.6rem; color: var(--texte);
+  border-radius: 12px; cursor: pointer;
+}
+.bouton-icone:active { background: var(--accent-doux); }
+
+/* ---------- Écran de connexion ---------- */
+.page-connexion {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(1.5rem + var(--haut)) 1.25rem calc(1.5rem + var(--bas));
+}
+.page-connexion .carte { width: 100%; max-width: 420px; }
+.connexion h1 { text-align: center; margin-bottom: 0.4rem; }
+.logo { display: block; width: 84px; height: 84px; border-radius: 20px; margin: 0.5rem auto 1rem; }
+
+/* ---------- En-tête ---------- */
+.entete {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 0.4rem;
+  padding: calc(0.4rem + var(--haut)) 0.6rem 0.4rem;
+  background: rgba(244, 239, 232, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--greige);
+}
+.titre-ecran { font-size: 1.2rem; margin: 0; }
+
+/* ---------- Zone principale ---------- */
+.ecran {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1rem 1rem calc(2rem + var(--bas));
+}
+
+/* ---------- Menu latéral (tiroir) ---------- */
+.voile {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(59, 55, 49, 0.35);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s;
+}
+.tiroir {
+  position: fixed; top: 0; bottom: 0; left: 0; z-index: 30;
+  width: min(82vw, 320px);
+  display: flex; flex-direction: column;
+  padding: calc(1rem + var(--haut)) 0.8rem calc(1rem + var(--bas));
+  background: var(--surface);
+  border-right: 1px solid var(--greige);
+  transform: translateX(-102%);
+  transition: transform 0.22s ease;
+  overflow-y: auto;
+}
+body.menu-ouvert .voile { opacity: 1; pointer-events: auto; }
+body.menu-ouvert .tiroir { transform: translateX(0); }
+
+.tiroir-entete {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.3rem 0.4rem 1rem;
+  border-bottom: 1px solid var(--greige);
+  margin-bottom: 0.6rem;
+}
+.tiroir-nom { font-weight: 700; }
+.logo-petit { width: 44px; height: 44px; border-radius: 11px; }
+
+.menu { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; }
+.menu-lien {
+  display: flex; align-items: center; gap: 0.8rem;
+  min-height: 52px;
+  padding: 0.5rem 0.8rem;
+  border-radius: 12px;
+  color: var(--texte);
+  text-decoration: none;
+  font-weight: 500;
+}
+.menu-lien.actif, .menu-lien:active { background: var(--accent-doux); }
+.menu-icone { font-size: 1.35rem; width: 1.8rem; text-align: center; }
+
+/* ---------- Accueil ---------- */
+.bienvenue { padding: 0.4rem 0.2rem 0.8rem; }
+.tuiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.tuile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.4rem;
+  min-height: 104px;
+  padding: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  color: var(--texte);
+  text-decoration: none;
+  font-weight: 600;
+  text-align: center;
+}
+.tuile:active { background: var(--accent-doux); }
+.tuile-icone { font-size: 2rem; }
+
+/* ---------- Message temporaire ---------- */
+.message {
+  position: fixed; left: 50%; z-index: 50;
+  bottom: calc(1.2rem + var(--bas));
+  transform: translate(-50%, 250%);
+  opacity: 0;
+  max-width: calc(100vw - 2rem);
+  padding: 0.8rem 1.1rem;
+  border-radius: 14px;
+  background: var(--texte);
+  color: #fff;
+  box-shadow: var(--ombre);
+  transition: transform 0.25s ease, opacity 0.25s ease;
+  pointer-events: none;
+}
+.message.visible { transform: translate(-50%, 0); opacity: 1; }
+.message.erreur { background: var(--erreur); }
+.message.succes { background: var(--succes); }

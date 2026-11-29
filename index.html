@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Piret Boomer Family</title>
+
+  <!-- Sécurité : la page n'a le droit de charger du code que depuis ce site
+       et la bibliothèque Supabase, et de ne parler qu'à notre projet Supabase. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://ttkevxphespdjkqragxc.supabase.co wss://ttkevxphespdjkqragxc.supabase.co; img-src 'self' data: blob: https://ttkevxphespdjkqragxc.supabase.co; style-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+
+  <!-- Installation sur l'écran d'accueil (iPhone) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#F4EFE8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <!-- Nom affiché sous l'icône de l'iPhone : -->
+  <meta name="apple-mobile-web-app-title" content="Famille">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icones/icone-192.png">
+
+  <link rel="stylesheet" href="core/style.css">
+</head>
+<body>
+  <div id="app">
+    <p class="chargement">Chargement…</p>
+  </div>
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+
+  <noscript>Cette application a besoin de JavaScript pour fonctionner.</noscript>
+  <script type="module" src="core/app.js"></script>
+</body>
+</html>

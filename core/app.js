@@ -1,0 +1,174 @@
+// =============================================================
+//  DÉMARRAGE DE L'APPLICATION
+// =============================================================
+//  1. Personne n'est connecté  → écran de connexion
+//  2. Connecté mais pas relié à un foyer → message d'explication
+//  3. Connecté et membre du foyer → l'app (menu + modules)
+// =============================================================
+
+import { NOM_APP } from './config.js';
+import { supabase } from './supabase.js';
+import { h, vider, message } from './ui.js';
+import { sessionActuelle, seConnecter, seDeconnecter, chargerMembre, surChangementConnexion } from './auth.js';
+import { chargerModules, listeModules, construireMenu, demarrerNavigation, allerA } from './navigation.js';
+
+const racine = document.getElementById('app');
+
+async function demarrer() {
+  document.title = NOM_APP;
+  let session;
+  try {
+    session = await sessionActuelle();
+  } catch (e) {
+    return afficherErreurGenerale(e);
+  }
+  if (!session) return afficherConnexion();
+
+  let membre;
+  try {
+    membre = await chargerMembre(session.user.id);
+  } catch (e) {
+    return afficherErreurGenerale(e);
+  }
+  if (!membre) return afficherSansFoyer(session.user);
+
+  await chargerModules();
+  afficherApplication(session.user, membre);
+}
+
+// ---------- Écran de connexion ----------------------------------
+function afficherConnexion() {
+  vider(racine);
+  const champEmail = h('input', {
+    type: 'email', id: 'email', autocomplete: 'username', inputmode: 'email',
+    autocapitalize: 'off', required: true, placeholder: 'prenom@exemple.be',
+  });
+  const champMdp = h('input', {
+    type: 'password', id: 'mdp', autocomplete: 'current-password', required: true,
+  });
+  const bouton = h('button', { type: 'submit', class: 'bouton principal large' }, 'Se connecter');
+
+  const formulaire = h('form', {
+    class: 'carte connexion',
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      bouton.disabled = true;
+      bouton.textContent = 'Connexion…';
+      try {
+        await seConnecter(champEmail.value, champMdp.value);
+        await demarrer();
+      } catch (e) {
+        message(e.message, 'erreur');
+        bouton.disabled = false;
+        bouton.textContent = 'Se connecter';
+      }
+    },
+  },
+    h('img', { src: 'icones/icone-192.png', alt: '', class: 'logo' }),
+    h('h1', {}, NOM_APP),
+    h('label', { for: 'email' }, 'E-mail'),
+    champEmail,
+    h('label', { for: 'mdp' }, 'Mot de passe'),
+    champMdp,
+    bouton,
+    h('p', { class: 'petit centre' }, "Mot de passe oublié ? Demande à l'administrateur de l'app.")
+  );
+  racine.append(h('main', { class: 'page-connexion' }, formulaire));
+}
+
+// ---------- Compte non relié à un foyer -------------------------
+function afficherSansFoyer(utilisateur) {
+  vider(racine);
+  racine.append(
+    h('main', { class: 'page-connexion' },
+      h('div', { class: 'carte' },
+        h('h1', {}, 'Compte pas encore activé'),
+        h('p', {}, `Le compte ${utilisateur.email} existe, mais il n'est relié à aucun foyer.`),
+        h('p', {}, "Demande à l'administrateur de l'app de te relier au foyer."),
+        h('button', { class: 'bouton large', onclick: async () => { await seDeconnecter(); recommencer(); } }, 'Se déconnecter')
+      )
+    )
+  );
+}
+
+// ---------- Erreur générale -------------------------------------
+function afficherErreurGenerale(e) {
+  console.error(e);
+  vider(racine);
+  racine.append(
+    h('main', { class: 'page-connexion' },
+      h('div', { class: 'carte erreur' },
+        h('h1', {}, 'Oups'),
+        h('p', {}, "L'app n'a pas pu démarrer. Vérifie ta connexion internet puis réessaie."),
+        h('p', { class: 'petit' }, e.message || String(e)),
+        h('button', { class: 'bouton large', onclick: () => location.reload() }, 'Réessayer')
+      )
+    )
+  );
+}
+
+// ---------- L'application ---------------------------------------
+function afficherApplication(utilisateur, membre) {
+  vider(racine);
+
+  const titre = h('h1', { class: 'titre-ecran' }, '');
+  const menu = h('nav', { class: 'menu', 'aria-label': 'Menu principal' });
+  const voile = h('div', { class: 'voile', onclick: fermerMenu });
+  const tiroir = h('aside', { class: 'tiroir', 'aria-hidden': 'true' },
+    h('div', { class: 'tiroir-entete' },
+      h('img', { src: 'icones/icone-192.png', alt: '', class: 'logo-petit' }),
+      h('div', {},
+        h('div', { class: 'tiroir-nom' }, NOM_APP),
+        h('div', { class: 'petit' }, membre.prenom_affiche || utilisateur.email)
+      )
+    ),
+    menu,
+    h('button', {
+      class: 'bouton discret large',
+      onclick: async () => { await seDeconnecter(); recommencer(); },
+    }, 'Se déconnecter')
+  );
+
+  function ouvrirMenu() {
+    document.body.classList.add('menu-ouvert');
+    tiroir.setAttribute('aria-hidden', 'false');
+  }
+  function fermerMenu() {
+    document.body.classList.remove('menu-ouvert');
+    tiroir.setAttribute('aria-hidden', 'true');
+  }
+
+  const entete = h('header', { class: 'entete' },
+    h('button', { class: 'bouton-icone', 'aria-label': 'Ouvrir le menu', onclick: ouvrirMenu }, '☰'),
+    titre
+  );
+  const ecran = h('main', { class: 'ecran', id: 'ecran' });
+
+  racine.append(entete, voile, tiroir, ecran);
+  construireMenu(menu, fermerMenu);
+
+  // Ce que chaque module reçoit pour travailler :
+  const contexte = {
+    supabase,
+    utilisateur,
+    membre,
+    foyer: membre.foyer,
+    modules: listeModules(),
+    allerA,
+    message,
+  };
+
+  demarrerNavigation({ zoneEcran: ecran, zoneTitre: titre, zoneMenu: menu, contexte });
+}
+
+// Recharge proprement la page (retour à l'écran de connexion).
+function recommencer() {
+  location.replace(location.pathname + location.search);
+}
+
+// Si la session expire ou si on se déconnecte ailleurs : retour à la connexion.
+surChangementConnexion((evenement) => {
+  if (evenement === 'SIGNED_OUT') recommencer();
+});
+
+demarrer();
