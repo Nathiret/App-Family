@@ -45,7 +45,7 @@ const RAYONS = [
 ];
 
 const RAYON_PAR_DEFAUT = 'divers';   // rayon d'un article inconnu
-const NB_SUGGESTIONS = 8;            // nombre de suggestions affichées
+const NB_SUGGESTIONS = 12;           // nombre maximum de suggestions (sur une ligne qui défile)
 
 
 // -------------------------------------------------------------
@@ -238,9 +238,16 @@ export default {
     }
 
     // ---------- Affichage des suggestions -----------------------
+    let derniereRecherche = null;   // pour garder la position de défilement
+
     function afficherSuggestions() {
-      vider(zoneSuggestions);
       const texte = cle(champNom.value);
+      // Si la recherche n'a pas changé (ex. mise à jour venant de l'autre
+      // téléphone), on garde la ligne de suggestions là où elle était.
+      const ancienneLigne = zoneSuggestions.querySelector('.courses-puces');
+      const defilement = ancienneLigne && texte === derniereRecherche ? ancienneLigne.scrollLeft : 0;
+      derniereRecherche = texte;
+      vider(zoneSuggestions);
       const dejaDansLaListe = new Set(articles.filter((a) => !a.coche).map((a) => cle(a.nom)));
       let choix = frequents.filter((f) => !dejaDansLaListe.has(f.nom_cle));
       if (texte) {
@@ -251,9 +258,8 @@ export default {
       choix = choix.slice(0, NB_SUGGESTIONS);
       if (!choix.length) return;
 
-      zoneSuggestions.append(
-        h('p', { class: 'courses-suggestions-titre' }, texte ? 'Suggestions' : 'Souvent achetés'),
-        ...choix.map((f) =>
+      const ligne = h('div', { class: 'courses-puces' },
+        choix.map((f) =>
           h('button', {
             type: 'button',
             class: 'courses-puce',
@@ -270,6 +276,11 @@ export default {
           }, `+ ${f.nom}`)
         )
       );
+      zoneSuggestions.append(
+        h('p', { class: 'courses-suggestions-titre' }, texte ? 'Suggestions' : 'Souvent achetés'),
+        ligne
+      );
+      ligne.scrollLeft = defilement;
     }
 
     // ---------- Affichage de la liste ---------------------------
