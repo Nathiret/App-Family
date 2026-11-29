@@ -14,9 +14,14 @@
 //    #/repas                          le planning
 //    #/repas/ajouter/<date>/<midi|soir> choisir un plat à ajouter
 //    #/repas/changer/<id>             remplacer le plat d'un repas
+//    #/repas/courses/<lundi>          vérifier puis envoyer les
+//                                     ingrédients de la semaine aux courses
+//    #/repas/courses/recette/<id>/<n> idem pour une seule recette
+//                                     (bouton de la fiche recette)
 //
 //  Base de données : table « repas_planifies »
-//  (script supabase/03-recettes-repas.sql).
+//  (script supabase/03-recettes-repas.sql). L'envoi aux courses
+//  écrit dans « articles_courses » (module Courses).
 //  Les recettes viennent du module Recettes.
 //
 //  Les textes affichés sont écrits directement ici : pour en
@@ -27,8 +32,9 @@ import { h, vider, compteur } from '../../core/ui.js';
 import { ligneGlissable, fermerLigneOuverte } from '../../core/glisser.js';
 import {
   chargerRecettes, CATEGORIES, PERSONNES_PAR_DEFAUT,
-  cheminVignette, lienConnu, liensPhotos, oublierLien,
+  cheminVignette, lienConnu, liensPhotos, oublierLien, texteQuantite,
 } from '../recettes/module.js';
+import { RAYONS } from '../courses/module.js';
 
 
 // -------------------------------------------------------------
@@ -215,6 +221,19 @@ const restesPour = (jour) =>
 const repasDeLaSemaine = (lundi) => etat.repas.filter((r) => r.jour >= lundi && r.jour <= ajouterJours(lundi, 6));
 const repasSemainePrecedente = (lundi) => etat.repas.filter((r) => r.jour >= ajouterJours(lundi, -7) && r.jour < lundi);
 
+/** Le repas a-t-il des ingrédients à envoyer (recette avec ingrédients) ? */
+const aDesIngredients = (p) => {
+  const r = recette(p.recette_id);
+  return !!(r && r.ingredients.length);
+};
+
+/** Repas de la semaine pas encore envoyés aux courses (les jours
+ *  déjà passés sont laissés de côté). */
+const repasAEnvoyer = (lundi) =>
+  repasDeLaSemaine(lundi)
+    .filter((p) => !p.envoye_courses && p.jour >= aujourdhui() && aDesIngredients(p))
+    .sort((a, b) => a.jour.localeCompare(b.jour) || a.creneau.localeCompare(b.creneau) || trierPlats(a, b));
+
 function memoriserRepas(ligne) {
   const i = etat.repas.findIndex((r) => r.id === ligne.id);
   if (i >= 0) etat.repas[i] = ligne;
@@ -239,6 +258,13 @@ export default {
     }
     if (premier === 'changer' && second) {
       return afficherChoix(zone, contexte, { id: second });
+    }
+    if (premier === 'courses' && dateValide(second)) {
+      return afficherEnvoi(zone, contexte, { lundi: lundiDe(second) });
+    }
+    if (premier === 'courses' && second === 'recette' && troisieme) {
+      const n = parseInt(location.hash.split('/')[5], 10);
+      return afficherEnvoi(zone, contexte, { recetteId: troisieme, personnes: n >= 1 && n <= PERSONNES_MAX ? n : null });
     }
     if (premier) aller('repas', true);
     return afficherPlanning(zone, contexte);
@@ -318,6 +344,20 @@ async function afficherPlanning(zone, contexte) {
       );
     }
 
+    const aEnvoyer = repasAEnvoyer(lundi);
+    if (aEnvoyer.length) {
+      zoneHaut.append(
+        h('a', { class: 'repas-envoyer', href: `#/repas/courses/${lundi}` },
+          h('span', { class: 'repas-envoyer-icone', 'aria-hidden': 'true' }, '🛒'),
+          h('span', { class: 'repas-envoyer-texte' },
+            h('span', { class: 'repas-titre' }, 'Ajouter aux courses'),
+            h('span', { class: 'repas-details' }, `Ingrédients de ${pluriel(aEnvoyer.length, 'repas', 'repas')} à envoyer`)
+          ),
+          h('span', { class: 'repas-envoyer-fleche', 'aria-hidden': 'true' })
+        )
+      );
+    }
+
     vider(zoneJours);
     for (let i = 0; i < 7; i += 1) zoneJours.append(sectionJour(ajouterJours(lundi, i), i));
 
@@ -379,6 +419,7 @@ async function afficherPlanning(zone, contexte) {
     const details = [
       p.recette_id ? `${p.personnes} pers.` : null,
       p.restes > 0 ? `+${p.restes} pour demain midi` : null,
+      p.envoye_courses && aDesIngredients(p) ? '🛒 envoyé' : null,
     ].filter(Boolean).join(' · ');
     return ligneGlissable({
       classe: 'repas-ligne',
@@ -915,4 +956,268 @@ async function afficherChoix(zone, contexte, cible) {
     dessinerFiltres();
     dessinerListe();
   }
+}
+
+
+// =============================================================
+//  ÉCRAN 3 — ENVOYER LES INGRÉDIENTS AUX COURSES
+// =============================================================
+//  - Tous les ingrédients des repas pas encore envoyés, adaptés
+//    au nombre de personnes (+ les restes), cochés par défaut.
+//  - On décoche ce qu'on a déjà (sel, huile…).
+//  - Les mêmes ingrédients sont additionnés (500 g + 300 g = 800 g ;
+//    les g et kg, ml, cl et l s'additionnent entre eux).
+//  - Ceux déjà dans la liste de courses sont signalés et sautés.
+//  - Le rayon est celui retenu par les courses si l'article est
+//    connu, sinon celui de l'ingrédient.
+//  - Ensuite, les repas sont marqués « envoyés ».
+// =============================================================
+
+// Unités qui s'additionnent entre elles : [unité de base, multiplicateur]
+const FAMILLES_UNITES = {
+  g: ['g', 1], kg: ['g', 1000],
+  ml: ['ml', 1], cl: ['ml', 10], l: ['ml', 1000],
+};
+// Ce qui s'achète à la pièce est arrondi au-dessus pour les courses
+// (« ¾ oignon » → « 1 oignon », « 1½ boîte » → « 2 boîtes »).
+const UNITES_A_LA_PIECE = ['', 'piece', 'boite', 'sachet', 'gousse', 'tranche'];
+const cleArticle = (texte) => String(texte || '').trim().toLowerCase();   // même règle que le module Courses
+const rayonValide = (id) => (RAYONS.some((r) => r.id === id) ? id : 'divers');
+const COURT = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'];
+
+/** Additionne les ingrédients de plusieurs repas.
+ *  repas : [{ recette, facteur }] */
+function additionner(liste) {
+  const articles = new Map();
+  for (const { recette: r, facteur } of liste) {
+    for (const i of r.ingredients) {
+      const famille = FAMILLES_UNITES[i.unite];
+      const base = famille ? famille[0] : i.unite;
+      const k = `${cleArticle(i.nom)}|${base}`;
+      let a = articles.get(k);
+      if (!a) {
+        a = { cle: k, nom: i.nom.trim(), nomCle: cleArticle(i.nom), base, total: 0, unites: new Set(), rayon: i.rayon, sources: [] };
+        articles.set(k, a);
+      }
+      a.unites.add(i.unite);
+      if (i.quantite !== null && i.quantite !== undefined) a.total += i.quantite * facteur * (famille ? famille[1] : 1);
+      if (!a.sources.includes(r.titre)) a.sources.push(r.titre);
+    }
+  }
+  for (const a of articles.values()) {
+    if (a.total > 0) {
+      let unite = a.base;
+      let quantite = a.total;
+      const famille = FAMILLES_UNITES[a.base];
+      if (famille && a.unites.size === 1) {
+        // Une seule unité utilisée (ex. que des cl) : on la garde.
+        unite = [...a.unites][0];
+        quantite = a.total / FAMILLES_UNITES[unite][1];
+      } else if (a.base === 'g' && a.total >= 1000) { unite = 'kg'; quantite = a.total / 1000; }
+      else if (a.base === 'ml' && a.total >= 1000) { unite = 'l'; quantite = a.total / 1000; }
+      if (UNITES_A_LA_PIECE.includes(unite)) quantite = Math.ceil(quantite - 0.01);
+      a.quantite = texteQuantite({ quantite, unite });
+    } else {
+      a.quantite = texteQuantite({ quantite: null, unite: a.base });   // ex. « pincée » ou rien
+    }
+  }
+  return [...articles.values()];
+}
+
+async function afficherEnvoi(zone, contexte, cible) {
+  const { supabase, message } = contexte;
+  await chargerBibliotheque(supabase);
+
+  // ---------- Quels repas ? -----------------------------------
+  let inclus = [];          // repas envoyés (marqués « envoyés » à la fin)
+  let lignesRepas = [];     // { texte, recette, facteur }
+  let retour = '#/repas';
+  let sousTitre = '';
+
+  if (cible.recetteId) {
+    const r = recette(cible.recetteId);
+    if (!r) {
+      message('Cette recette n’existe plus.', 'erreur');
+      return aller('recettes', true);
+    }
+    const personnes = cible.personnes || r.personnes;
+    retour = `#/recettes/${r.id}`;
+    sousTitre = `${r.titre} · ${pluriel(personnes, 'personne', 'personnes')}`;
+    lignesRepas = [{ texte: r.titre, recette: r, facteur: personnes / r.personnes }];
+  } else {
+    if (etat.chargeDe !== cible.lundi) {
+      try { await chargerRepas(supabase, cible.lundi); } catch (e) { message(e.message, 'erreur'); return aller('repas', true); }
+    }
+    etat.lundi = cible.lundi;
+    inclus = repasAEnvoyer(cible.lundi);
+    sousTitre = `Semaine du ${dateCourte(cible.lundi)} au ${dateCourte(ajouterJours(cible.lundi, 6))}`;
+    lignesRepas = inclus.map((p) => {
+      const r = recette(p.recette_id);
+      const pers = [`${p.personnes} pers.`, p.restes > 0 ? `+${p.restes} restes` : null].filter(Boolean).join(' ');
+      return {
+        texte: `${COURT[indexJour(p.jour)]} ${nomCreneau(p.creneau).toLowerCase()} · ${p.titre} · ${pers}`,
+        recette: r,
+        facteur: (p.personnes + p.restes) / r.personnes,
+      };
+    });
+  }
+
+  zone.append(
+    h('a', { class: 'repas-retour', href: retour }, cible.recetteId ? '‹ Recette' : '‹ Planning'),
+    h('h2', { class: 'repas-choix-titre' }, 'Ajouter aux courses'),
+    h('p', { class: 'petit repas-choix-quand' }, sousTitre)
+  );
+
+  if (!lignesRepas.length) {
+    zone.append(
+      h('div', { class: 'carte' },
+        h('p', {}, 'Tous les repas de cette semaine sont déjà envoyés aux courses ✅'),
+        h('a', { class: 'bouton large', href: '#/repas' }, 'Retour au planning'))
+    );
+    return;
+  }
+
+  // ---------- Liste de courses actuelle et mémoire des achats ----
+  const zoneListe = h('div', { class: 'repas-envoi' }, h('p', { class: 'chargement' }, 'Chargement…'));
+  const boutonEnvoyer = h('button', { type: 'button', class: 'bouton principal' });
+  const boutonAnnuler = h('a', { class: 'bouton', href: retour }, 'Annuler');
+  const boutonTout = h('button', { type: 'button', class: 'repas-tout' });
+
+  if (!cible.recetteId) {
+    zone.append(
+      h('details', { class: 'carte repas-envoi-repas' },
+        h('summary', {}, `${pluriel(lignesRepas.length, 'repas', 'repas')} concerné${lignesRepas.length > 1 ? 's' : ''}`),
+        h('ul', {}, lignesRepas.map((l) => h('li', {}, l.texte)))
+      )
+    );
+  }
+  zone.append(
+    h('div', { class: 'repas-envoi-aide' },
+      h('p', { class: 'petit' }, 'Décoche ce que tu as déjà.'),
+      boutonTout
+    ),
+    zoneListe,
+    h('div', { class: 'repas-barre-bas' }, boutonAnnuler, boutonEnvoyer)
+  );
+
+  let articles = [];
+  async function lireCourses() {
+    const [rListe, rFrequents] = await Promise.all([
+      supabase.from('articles_courses').select('nom, coche'),
+      supabase.from('articles_frequents').select('nom_cle, rayon').limit(1000),
+    ]);
+    if (rListe.error) throw rListe.error;
+    if (rFrequents.error) throw rFrequents.error;
+    return {
+      dejaLa: new Set(rListe.data.filter((a) => !a.coche).map((a) => cleArticle(a.nom))),
+      rayons: new Map(rFrequents.data.map((f) => [f.nom_cle, f.rayon])),
+    };
+  }
+  try {
+    const { dejaLa, rayons } = await lireCourses();
+    articles = additionner(lignesRepas).map((a) => ({
+      ...a,
+      rayon: rayonValide(rayons.get(a.nomCle) || a.rayon),
+      deja: dejaLa.has(a.nomCle),
+      coche: !dejaLa.has(a.nomCle),
+    }));
+  } catch (e) {
+    vider(zoneListe);
+    zoneListe.append(h('p', { class: 'vide' }, 'Impossible de lire la liste de courses. Vérifie ta connexion.'));
+    message(e.message, 'erreur');
+    return;
+  }
+
+  // ---------- Affichage ---------------------------------------
+  const aCocher = () => articles.filter((a) => !a.deja);
+
+  function dessinerBoutons() {
+    const n = articles.filter((a) => a.coche).length;
+    boutonEnvoyer.textContent = n
+      ? `Ajouter ${pluriel(n, 'article', 'articles')}`
+      : (cible.recetteId ? 'Rien à ajouter' : 'Marquer comme envoyés');
+    boutonEnvoyer.disabled = !n && !!cible.recetteId;
+    const toutCoche = aCocher().every((a) => a.coche);
+    boutonTout.textContent = toutCoche ? 'Tout décocher' : 'Tout cocher';
+    boutonTout.hidden = !aCocher().length;
+  }
+  boutonTout.addEventListener('click', () => {
+    const toutCoche = aCocher().every((a) => a.coche);
+    for (const a of aCocher()) a.coche = !toutCoche;
+    dessiner();
+  });
+
+  function ligneArticle(a) {
+    return h('li', { class: `repas-article${a.coche ? ' coche' : ''}${a.deja ? ' deja' : ''}` },
+      h('button', {
+        type: 'button', class: 'repas-article-bouton', role: 'checkbox',
+        'aria-checked': a.coche ? 'true' : 'false', disabled: a.deja,
+        onclick: () => { a.coche = !a.coche; dessiner(); },
+      },
+        h('span', { class: 'repas-case', 'aria-hidden': 'true' }, a.coche ? '✓' : ''),
+        h('span', { class: 'repas-texte' },
+          h('span', { class: 'repas-article-nom' }, a.nom),
+          h('span', { class: 'repas-details' }, a.deja ? 'déjà sur la liste de courses' : a.sources.join(', '))
+        ),
+        a.quantite ? h('span', { class: 'repas-article-qte' }, a.quantite) : null
+      )
+    );
+  }
+
+  function dessiner() {
+    vider(zoneListe);
+    const trier = (x, y) => x.nom.localeCompare(y.nom, 'fr', { sensitivity: 'base' });
+    for (const rayon of RAYONS) {
+      const duRayon = articles.filter((a) => !a.deja && a.rayon === rayon.id).sort(trier);
+      if (!duRayon.length) continue;
+      zoneListe.append(
+        h('section', { class: 'repas-groupe' },
+          h('h3', { class: 'repas-groupe-titre' }, `${rayon.icone} ${rayon.nom}`),
+          h('ul', { class: 'repas-articles' }, duRayon.map(ligneArticle))
+        )
+      );
+    }
+    const deja = articles.filter((a) => a.deja).sort(trier);
+    if (deja.length) {
+      zoneListe.append(
+        h('section', { class: 'repas-groupe' },
+          h('h3', { class: 'repas-groupe-titre' }, `✅ Déjà sur la liste (${deja.length})`),
+          h('ul', { class: 'repas-articles' }, deja.map(ligneArticle))
+        )
+      );
+    }
+    dessinerBoutons();
+  }
+  dessiner();
+
+  // ---------- Envoi -------------------------------------------
+  boutonEnvoyer.addEventListener('click', async () => {
+    boutonEnvoyer.disabled = true;
+    boutonEnvoyer.textContent = 'Envoi…';
+    try {
+      // On relit la liste juste avant (l'autre téléphone a pu ajouter un article).
+      const { dejaLa } = await lireCourses();
+      const aAjouter = articles.filter((a) => a.coche && !dejaLa.has(a.nomCle));
+      if (aAjouter.length) {
+        const { error } = await supabase.from('articles_courses').insert(
+          aAjouter.map((a) => ({ nom: a.nom, quantite: a.quantite || null, rayon: a.rayon })));
+        if (error) throw error;
+      }
+      if (inclus.length) {
+        const ids = inclus.map((p) => p.id);
+        const { error } = await supabase.from('repas_planifies').update({ envoye_courses: true }).in('id', ids);
+        if (error) throw error;
+        for (const p of etat.repas) if (ids.includes(p.id)) p.envoye_courses = true;
+      }
+      const sautes = articles.filter((a) => a.coche).length - aAjouter.length;
+      message(aAjouter.length
+        ? `${pluriel(aAjouter.length, 'article ajouté', 'articles ajoutés')} aux courses ✅${sautes ? ` (${sautes} déjà sur la liste)` : ''}`
+        : 'Repas marqués comme envoyés ✅', 'succes');
+      if (cible.recetteId) location.replace(retour);
+      else aller('repas', true);
+    } catch (e) {
+      message(e.message, 'erreur');
+      dessinerBoutons();
+    }
+  });
 }

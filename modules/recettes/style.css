@@ -217,6 +217,8 @@ a.bouton { text-decoration: none; }
   font-variant-numeric: tabular-nums;
 }
 
+.recettes-courses { width: 100%; min-height: 44px; margin-top: 0.7rem; padding: 0.4rem 1rem; }
+
 .recettes-etapes { margin: 0; padding-left: 1.5rem; }
 .recettes-etapes li { margin-bottom: 0.45rem; padding-left: 0.2rem; }
 .recettes-etapes li::marker { color: var(--greige-fonce); font-weight: 700; }

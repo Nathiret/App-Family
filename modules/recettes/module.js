@@ -682,7 +682,15 @@ async function afficherFiche(zone, contexte, id, depuisRepas = false) {
       ),
       recette.ingredients.length
         ? listeIngredients
-        : h('p', { class: 'petit' }, 'Aucun ingrédient renseigné.')
+        : h('p', { class: 'petit' }, 'Aucun ingrédient renseigné.'),
+      // Envoie les ingrédients (pour le nombre de personnes choisi) vers
+      // la liste de courses, via l'écran de vérification du module Repas.
+      recette.ingredients.length
+        ? h('button', {
+            type: 'button', class: 'bouton recettes-courses',
+            onclick: () => aller(`repas/courses/recette/${recette.id}/${reglagePersonnes.valeur}`),
+          }, '🛒 Ajouter aux courses')
+        : null
     ),
 
     h('section', { class: 'carte recettes-carte' },

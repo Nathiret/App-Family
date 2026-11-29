@@ -432,3 +432,155 @@ a.bouton { text-decoration: none; }
 }
 .repas-etoile { flex: none; color: #B8893B; font-size: 1.1rem; }
 .repas-choix-vide { padding: 2rem 1rem; }
+
+/* ---------- Bandeau « Ajouter les ingrédients aux courses » ---------- */
+.repas-envoyer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 56px;
+  margin-bottom: 0.9rem;
+  padding: 0.45rem 0.9rem 0.45rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  box-shadow: var(--ombre);
+  color: var(--texte);
+  text-decoration: none;
+}
+.repas-envoyer:active { background: var(--accent-doux); }
+.repas-envoyer-icone {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+}
+.repas-envoyer-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.repas-envoyer .repas-titre { font-weight: 600; }
+.repas-envoyer-fleche {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.2rem;
+  border-right: 2.5px solid var(--greige-fonce);
+  border-top: 2.5px solid var(--greige-fonce);
+  transform: rotate(45deg);
+}
+
+/* ---------- Écran « Ajouter aux courses » ---------- */
+.repas-envoi-repas { padding: 0.55rem 0.9rem; margin-bottom: 0.7rem; }
+.repas-envoi-repas summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.95rem;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  list-style-position: inside;
+}
+.repas-envoi-repas summary::before { content: '▸'; margin-right: 0.45rem; color: var(--greige-fonce); }
+.repas-envoi-repas[open] summary::before { content: '▾'; }
+.repas-envoi-repas summary::-webkit-details-marker { display: none; }
+.repas-envoi-repas ul { margin: 0.3rem 0 0.1rem; padding-left: 1.1rem; font-size: 0.88rem; color: var(--greige-fonce); }
+.repas-envoi-repas li { margin-bottom: 0.15rem; }
+
+.repas-envoi-aide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.4rem 0.3rem;
+}
+.repas-envoi-aide p { margin: 0; }
+.repas-tout {
+  flex: none;
+  min-height: 32px;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.repas-tout:active { background: var(--accent-doux); }
+
+.repas-articles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  overflow: hidden;
+}
+.repas-article + .repas-article { border-top: 1px solid var(--greige); }
+.repas-article-bouton {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 50px;
+  padding: 0.35rem 0.8rem;
+  border: none;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.repas-article-bouton:active { background: var(--accent-doux); }
+.repas-article-bouton:disabled { cursor: default; }
+.repas-case {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 2px solid var(--greige-moyen);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.repas-article.coche .repas-case { background: var(--accent); border-color: var(--accent); }
+.repas-article-nom { font-weight: 500; overflow-wrap: anywhere; }
+.repas-article-qte {
+  flex: none;
+  max-width: 40%;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.repas-article:not(.coche) .repas-article-nom,
+.repas-article:not(.coche) .repas-article-qte { color: var(--greige-fonce); }
+.repas-article:not(.coche):not(.deja) .repas-article-nom { text-decoration: line-through; }
+.repas-article.deja .repas-case { border-style: dashed; }
+.repas-article.deja { opacity: 0.75; }
+
+/* Barre Annuler / Ajouter collée en bas de l'écran */
+.repas-envoi { margin-bottom: 1rem; }
+.repas-barre-bas {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.5rem;
+  margin: 0 -1rem calc(-2rem - var(--bas));
+  padding: 0.6rem 1rem calc(0.6rem + var(--bas));
+  background: rgba(244, 239, 232, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--greige);
+}
+.repas-barre-bas .bouton { min-height: 48px; }
