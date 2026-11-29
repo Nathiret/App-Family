@@ -28,8 +28,10 @@ import { h, vider } from '../../core/ui.js';
 //    déjà enregistrés avec cet id iraient dans « Divers ».
 //  - Pour ajouter un rayon : copie une ligne et donne-lui un
 //    nouvel id (minuscules, sans espace ni accent).
+//  - Cette liste sert aussi aux modules Recettes et Repas
+//    (« export ») : les ingrédients sont rangés dans ces rayons.
 // -------------------------------------------------------------
-const RAYONS = [
+export const RAYONS = [
   { id: 'fruits-legumes', icone: '🥕', nom: 'Fruits et légumes' },
   { id: 'boulangerie',    icone: '🥖', nom: 'Boulangerie' },
   { id: 'boucherie',      icone: '🥩', nom: 'Boucherie, charcuterie, poisson' },

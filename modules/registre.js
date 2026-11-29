@@ -16,5 +16,6 @@
 export const MODULES_ACTIFS = [
   'accueil',
   'courses',
+  'recettes',
   'compte',
 ];

@@ -4,6 +4,7 @@
 //  h()        : fabrique un élément de page (bouton, titre, etc.)
 //  vider()    : efface le contenu d'une zone
 //  message()  : petit message temporaire en bas de l'écran
+//  compteur() : petit réglage « − 2 + » (ex. nombre de personnes)
 //
 //  Sécurité : le texte est toujours inséré comme du texte simple
 //  (jamais comme du code HTML), ce qui empêche qu'un contenu saisi
@@ -47,4 +48,30 @@ export function message(texte, type = 'info') {
   zone.className = `message visible ${type}`;
   clearTimeout(minuteurMessage);
   minuteurMessage = setTimeout(() => { zone.className = 'message'; }, 3500);
+}
+
+/**
+ * Petit réglage « − valeur + ».
+ * Exemple : const c = compteur({ valeur: 2, min: 1, max: 50, onChange: (v) => … });
+ *           zone.append(c.el);  …  c.valeur  (valeur actuelle)
+ */
+export function compteur({ valeur, min = 1, max = 99, onChange = null, etiquette = '' }) {
+  let v = valeur;
+  const affichage = h('span', { class: 'compteur-valeur', 'aria-live': 'polite' }, String(v));
+  const moins = h('button', { type: 'button', class: 'compteur-bouton', 'aria-label': `Moins ${etiquette}`.trim() }, '−');
+  const plus = h('button', { type: 'button', class: 'compteur-bouton', 'aria-label': `Plus ${etiquette}`.trim() }, '+');
+  function regler(n) {
+    v = Math.min(max, Math.max(min, Number(n) || min));
+    affichage.textContent = String(v);
+    moins.disabled = v <= min;
+    plus.disabled = v >= max;
+  }
+  moins.addEventListener('click', () => { regler(v - 1); if (onChange) onChange(v); });
+  plus.addEventListener('click', () => { regler(v + 1); if (onChange) onChange(v); });
+  regler(v);
+  return {
+    el: h('div', { class: 'compteur' }, moins, affichage, plus),
+    get valeur() { return v; },
+    regler,
+  };
 }

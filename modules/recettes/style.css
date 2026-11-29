@@ -1,0 +1,261 @@
+/* =============================================================
+   STYLE DU MODULE « RECETTES »
+   =============================================================
+   Utilise les couleurs définies en haut de core/style.css.
+   Les lignes « glisser à gauche » et le compteur « − 2 + » ont
+   leur style dans core/style.css.
+   ============================================================= */
+
+/* Les liens en forme de bouton ne sont pas soulignés */
+a.bouton { text-decoration: none; }
+
+/* ---------- Champs compacts (le texte reste à 17 px pour éviter
+   le zoom automatique de l'iPhone) ---------- */
+.recettes-haut input,
+.recettes-champs input[type="text"],
+.recettes-champs select {
+  height: 42px;
+  padding: 0 0.7rem;
+}
+.recettes-champs textarea {
+  padding: 0.55rem 0.7rem;
+  resize: none;
+  line-height: 1.4;
+}
+.recettes-champs label {
+  margin: 0.55rem 0 0.2rem;
+  font-size: 0.8rem;
+}
+.recettes-champs > label:first-child { margin-top: 0; }
+
+/* ---------- Liste : recherche + bouton « + » ---------- */
+.recettes-haut {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.recettes-haut input { flex: 1; min-width: 0; }
+.recettes-ajouter {
+  flex: none;
+  width: 42px;
+  min-height: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 1.6rem;
+  font-weight: 400;
+  text-decoration: none;
+  border-radius: 12px;
+}
+
+/* ---------- Puces (filtres, suggestions) : une ligne qui défile ---------- */
+.recettes-puces {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: 0.6rem -1rem 0.7rem;       /* jusqu'aux bords de l'écran */
+  padding: 0 1rem 2px;
+  scroll-padding: 0 1rem;
+}
+.recettes-puces::-webkit-scrollbar { display: none; }
+.recettes-puce {
+  flex: none;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--greige-moyen);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.recettes-puce.actif {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.recettes-puce:active { transform: scale(0.97); }
+
+/* Suggestions d'ingrédients (dans une carte) */
+.recettes-suggestions:empty { display: none; }
+.recettes-puces-ingr {
+  margin: 0.45rem -1.1rem 0;
+  padding: 0 1.1rem 2px;
+  scroll-padding: 0 1.1rem;
+}
+.recettes-puces-ingr .recettes-puce { background: var(--accent-doux); }
+
+/* ---------- Liste groupée par catégorie ---------- */
+.recettes-groupe { margin-bottom: 0.8rem; }
+.recettes-groupe-titre {
+  font-size: 0.85rem;
+  color: var(--greige-fonce);
+  margin: 0 0 0.25rem 0.3rem;
+}
+.recettes-ligne .glisse-avant { min-height: 56px; padding-top: 0.4rem; padding-bottom: 0.4rem; }
+.recettes-vignette {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--accent-doux);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  overflow: hidden;
+}
+.recettes-ligne-texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.recettes-ligne-titre {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recettes-ligne-details {
+  font-size: 0.8rem;
+  color: var(--greige-fonce);
+}
+.recettes-etoile { flex: none; color: #B8893B; font-size: 1.1rem; }
+.recettes-astuce { margin-top: 0.6rem; }
+
+/* ---------- Fiche recette ---------- */
+.recettes-retour {
+  display: inline-block;
+  margin: -0.3rem 0 0.4rem;
+  padding: 0.3rem 0;
+  font-size: 0.95rem;
+  text-decoration: none;
+  color: var(--greige-fonce);
+}
+.recettes-fiche-titre {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.recettes-fiche-titre h2 { flex: 1; margin: 0.15rem 0 0.4rem; overflow-wrap: anywhere; }
+.recettes-favori {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-top: -0.3rem;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--greige-moyen);
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.recettes-favori.actif { color: #B8893B; }
+.recettes-favori:active { background: var(--accent-doux); }
+
+.recettes-infos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.8rem;
+}
+.recettes-info {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--accent-doux);
+  font-size: 0.82rem;
+}
+
+.recettes-carte { padding: 0.8rem 0.9rem 0.85rem; }
+.recettes-carte h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+.recettes-carte-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+.recettes-carte-entete h3 { margin: 0; }
+.recettes-pour { display: flex; align-items: center; gap: 0.35rem; }
+.recettes-pour .compteur { height: 36px; }
+.recettes-pour .compteur-bouton { width: 36px; }
+
+.recettes-ingredients { list-style: none; margin: 0; padding: 0; }
+.recettes-ingredients li {
+  display: grid;
+  grid-template-columns: 5.6rem 1fr;
+  gap: 0.6rem;
+  padding: 0.32rem 0;
+  border-top: 1px solid var(--greige);
+}
+.recettes-ingredients li:first-child { border-top: none; }
+.recettes-ingredient-qte {
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.recettes-etapes { margin: 0; padding-left: 1.5rem; }
+.recettes-etapes li { margin-bottom: 0.45rem; padding-left: 0.2rem; }
+.recettes-etapes li::marker { color: var(--greige-fonce); font-weight: 700; }
+.recettes-notes { white-space: pre-wrap; margin: 0; }
+
+/* ---------- Formulaire ---------- */
+.recettes-formulaire-titre { font-size: 1.15rem; margin: 0 0 0.6rem 0.2rem; }
+.recettes-ligne-champs {
+  display: grid;
+  gap: 0.6rem;
+  align-items: end;
+}
+.recettes-ligne-cat   { grid-template-columns: 1fr auto; }
+.recettes-ligne-temps { grid-template-columns: 1fr 1fr; }
+.recettes-ligne-ingr  { grid-template-columns: 0.75fr 1fr 1.7fr; margin-top: 0.1rem; }
+
+.recettes-case {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem !important;
+  font-size: 0.95rem !important;
+  color: var(--texte) !important;
+}
+.recettes-case input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+
+/* Liste des ingrédients ajoutés */
+.recettes-ingr-liste { margin-bottom: 0.7rem; box-shadow: none; }
+.recettes-ingr .glisse-avant { min-height: 42px; gap: 0.6rem; }
+.recettes-ingr .recettes-ingredient-qte { flex: none; min-width: 4.4rem; }
+.recettes-ingr-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.recettes-ingr-rayon { flex: none; font-size: 1rem; opacity: 0.85; }
+.recettes-ingr.en-edition .glisse-avant { background: var(--accent-doux); }
+
+.recettes-boutons-ingr {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.recettes-bouton-ingr { flex: 1; min-height: 44px; padding: 0.4rem 0.8rem; }
+
+/* Barre Annuler / Enregistrer collée en bas de l'écran */
+.recettes-barre-bas {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.5rem;
+  margin: 0 -1rem calc(-2rem - var(--bas));
+  padding: 0.6rem 1rem calc(0.6rem + var(--bas));
+  background: rgba(244, 239, 232, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--greige);
+}
+.recettes-barre-bas .bouton { min-height: 48px; }
