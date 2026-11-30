@@ -53,10 +53,13 @@ const TEXTE_TOUS = 'Tous les deux';
 // Choix « Répéter ».
 const REPETITIONS = [
   { id: '', nom: 'Jamais' },
-  { id: 'jour', nom: 'Tous les jours', un: 'jour', plusieurs: 'jours', tous: 'Tous les' },
-  { id: 'semaine', nom: 'Toutes les semaines', un: 'semaine', plusieurs: 'semaines', tous: 'Toutes les' },
-  { id: 'mois', nom: 'Tous les mois', un: 'mois', plusieurs: 'mois', tous: 'Tous les' },
+  { id: 'jour', nom: 'Tous les jours', chaque: 'Chaque jour', plusieurs: 'jours', tous: 'Tous les' },
+  { id: 'semaine', nom: 'Toutes les semaines', chaque: 'Chaque semaine', plusieurs: 'semaines', tous: 'Toutes les' },
+  { id: 'mois', nom: 'Tous les mois', chaque: 'Chaque mois', plusieurs: 'mois', tous: 'Tous les' },
 ];
+
+/** « Chaque semaine », « Toutes les 2 semaines »… (réglage de fréquence) */
+const phraseFrequence = (r, n) => (n === 1 ? r.chaque : `${r.tous} ${n} ${r.plusieurs}`);
 
 // Jours de la semaine (1 = lundi … 7 = dimanche, comme dans la base).
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -97,6 +100,17 @@ const aujourdhui = () => versTexte(new Date());
 const indexJour = (texte) => (lireDate(texte).getDay() + 6) % 7;   // 0 = lundi
 const numeroJour = (texte) => indexJour(texte) + 1;                // 1 = lundi … 7 = dimanche
 const dateValide = (texte) => /^\d{4}-\d{2}-\d{2}$/.test(texte || '') && !Number.isNaN(lireDate(texte).getTime());
+
+/** Premier jour, à partir de « depuis » (inclus), qui tombe sur un
+ *  des jours choisis (1 = lundi … 7 = dimanche). */
+function premierJourChoisi(depuis, jours) {
+  let d = depuis;
+  for (let i = 0; i < 7; i += 1) {
+    if (jours.includes(numeroJour(d))) return d;
+    d = ajouterJours(d, 1);
+  }
+  return depuis;
+}
 
 /** « jeu. 10 déc. » (avec l'année si ce n'est pas cette année). */
 function dateCourte(texte) {
@@ -313,7 +327,8 @@ async function afficherListe(zone, contexte) {
     const foyer = etat.taches.filter((t) => !t.fait).length;
     const remplir = (bouton, texte, n, actif) => {
       vider(bouton);
-      bouton.append(texte, n ? h('span', { class: 'taches-vue-nombre' }, String(n)) : null);
+      bouton.append(texte);
+      if (n) bouton.append(h('span', { class: 'taches-vue-nombre' }, String(n)));
       bouton.classList.toggle('actif', actif);
       bouton.setAttribute('aria-pressed', actif ? 'true' : 'false');
     };
@@ -699,11 +714,29 @@ async function afficherFormulaire(zone, contexte, id) {
       message('Une tâche qui revient a besoin d’une date. Choisis « Jamais » dans « Répéter » pour la retirer.');
       return;
     }
-    echeance = valeur;
     modifie = true;
-    if (rep === 'semaine' && !joursChoisisALaMain && echeance) jours = [numeroJour(echeance)];
+    if (joursActifs() && valeur) {
+      if (!joursChoisisALaMain) {
+        jours = [numeroJour(valeur)];
+      } else if (!jours.includes(numeroJour(valeur))) {
+        // La date ne tombe pas sur un jour coché : on passe au
+        // premier jour coché qui suit, et on le dit.
+        valeur = premierJourChoisi(valeur, jours);
+        message(`Prochaine fois : ${dateCourte(valeur)} (premier jour choisi)`);
+      }
+    }
+    echeance = valeur;
     dessinerDate();
     dessinerRepetition();
+  }
+
+  /** Toutes les semaines, à des jours précis ? */
+  const joursActifs = () => rep === 'semaine' && !depuisFait;
+
+  /** Remet la date sur un jour coché (à partir de « depuis »). */
+  function calerSurLesJours(depuis) {
+    if (!joursActifs() || !jours.length) return;
+    echeance = premierJourChoisi(depuis, jours);
   }
 
   function dessinerDate() {
@@ -756,7 +789,10 @@ async function afficherFormulaire(zone, contexte, id) {
   choixRepetition.addEventListener('change', () => {
     rep = choixRepetition.value;
     if (rep && !echeance) echeance = aujourdhui();   // une tâche qui revient a toujours une date
-    if (rep === 'semaine' && !joursChoisisALaMain) jours = [numeroJour(echeance)];
+    if (joursActifs()) {
+      if (!joursChoisisALaMain || !jours.length) jours = [numeroJour(echeance)];
+      else calerSurLesJours(echeance);
+    }
     dessinerDate();
     dessinerRepetition();
   });
@@ -765,13 +801,17 @@ async function afficherFormulaire(zone, contexte, id) {
     valeur: intervalle, min: 1, max: INTERVALLE_MAX, etiquette: 'd’intervalle',
     onChange: (v) => { intervalle = v; modifie = true; dessinerRepetition(); },
   });
-  const texteTous = h('span', { class: 'taches-intervalle-texte' });
-  const texteUnite = h('span', { class: 'taches-intervalle-texte' });
+  const texteFrequence = h('span', { class: 'taches-intervalle-texte' });
 
   const caseDepuisFait = h('input', { type: 'checkbox', id: 'tache-depuis-fait' });
   caseDepuisFait.checked = depuisFait;
   caseDepuisFait.addEventListener('change', () => {
     depuisFait = caseDepuisFait.checked;
+    if (joursActifs()) {
+      if (!jours.length) jours = [numeroJour(echeance)];
+      calerSurLesJours(echeance);
+      dessinerDate();
+    }
     dessinerRepetition();
   });
   const ligneDepuisFait = h('label', { class: 'taches-case-option', for: 'tache-depuis-fait' },
@@ -787,10 +827,9 @@ async function afficherFormulaire(zone, contexte, id) {
     vider(zoneRepetition);
     const r = repetition(rep);
     if (!r.id) return;
-    texteTous.textContent = r.tous;
-    texteUnite.textContent = intervalle > 1 ? r.plusieurs : r.un;
+    texteFrequence.textContent = phraseFrequence(r, intervalle);
     zoneRepetition.append(
-      h('div', { class: 'taches-intervalle' }, texteTous, reglageIntervalle.el, texteUnite)
+      h('div', { class: 'taches-intervalle' }, texteFrequence, reglageIntervalle.el)
     );
     if (r.id === 'semaine' && !depuisFait) {
       vider(zoneJours);
@@ -807,6 +846,9 @@ async function afficherFormulaire(zone, contexte, id) {
             jours = actif ? jours.filter((j) => j !== numero) : [...jours, numero].sort((a, b) => a - b);
             joursChoisisALaMain = true;
             modifie = true;
+            // La date suit les jours : premier jour coché à partir d'aujourd'hui.
+            calerSurLesJours(aujourdhui());
+            dessinerDate();
             dessinerRepetition();
           },
         }, lettre));

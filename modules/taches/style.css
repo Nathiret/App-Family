@@ -388,6 +388,7 @@ a.bouton { text-decoration: none; }
 .taches-intervalle {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.6rem;
   margin-top: 0.7rem;
 }
