@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Sécurité : cette page n'a le droit de parler à personne (aucune connexion
+       réseau autorisée) : les clés fabriquées ne peuvent pas partir ailleurs. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Clés d'envoi des alertes</title>
+  <link rel="stylesheet" href="../core/style.css">
+</head>
+<body>
+  <main class="ecran">
+    <h1>Clés d'envoi des alertes</h1>
+    <p class="doux">
+      Outil à usage unique (étape 5.4). Il fabrique, dans ton navigateur, les deux
+      clés qui permettent à l'app d'envoyer des notifications. Rien n'est enregistré
+      ni envoyé nulle part : si tu fermes la page, les clés disparaissent.
+    </p>
+
+    <div class="carte">
+      <button id="fabriquer" class="bouton principal large" type="button">Fabriquer mes clés</button>
+      <p id="verification" class="petit centre"></p>
+    </div>
+
+    <div id="resultat" hidden>
+      <div class="carte">
+        <h3>À mettre dans Supabase (3 secrets)</h3>
+        <p class="petit">
+          Supabase › Edge Functions › Secrets : pour chaque ligne ci-dessous, crée un
+          secret avec ce <strong>nom</strong> et cette <strong>valeur</strong>
+          (bouton « Copier » à chaque fois).
+        </p>
+
+        <label for="v-prive">VAPID_PRIVATE_KEY (clé privée, secrète)</label>
+        <input id="v-prive" type="password" readonly autocomplete="off">
+        <button class="bouton large" type="button" data-copier="v-prive">Copier la clé privée</button>
+        <p class="petit">Ne la colle nulle part ailleurs que dans Supabase : ni dans le dépôt, ni dans la conversation avec Claude.</p>
+
+        <label for="v-public">VAPID_PUBLIC_KEY (clé publique)</label>
+        <input id="v-public" type="text" readonly autocomplete="off">
+        <button class="bouton large" type="button" data-copier="v-public">Copier la clé publique</button>
+
+        <label for="v-contact">VAPID_SUBJECT (adresse du site)</label>
+        <input id="v-contact" type="text" readonly autocomplete="off">
+        <button class="bouton large" type="button" data-copier="v-contact">Copier l'adresse</button>
+      </div>
+
+      <div class="carte">
+        <h3>À me redonner dans la conversation</h3>
+        <p class="petit">Seulement la clé publique (elle est faite pour être publique) : je la place dans <code>core/config.js</code>.</p>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="cles-vapid.js"></script>
+</body>
+</html>
