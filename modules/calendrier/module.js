@@ -12,6 +12,8 @@
 //    et « Tout le foyer »
 //  - Événements sur une journée entière ou avec heures, sur un
 //    ou plusieurs jours, qui se répètent (semaine, mois, année)
+//  - Rappel (alerte) avant un événement : 15 min, 1 h ou la veille
+//    au soir, choisi sur chaque événement (étape 5.5)
 //  - Mise à jour en direct sur les deux téléphones
 //
 //  Écrans, selon l'adresse :
@@ -270,7 +272,7 @@ function phraseRepetition(rep, dateDebut) {
 //  Petits outils
 // -------------------------------------------------------------
 const COLONNES = 'id, titre, categorie, pour_qui, enfants_ids, journee_entiere, date_debut, date_fin, ' +
-  'heure_debut, heure_fin, lieu, notes, repetition, repetition_fin, annee_naissance, cree_le';
+  'heure_debut, heure_fin, lieu, notes, repetition, repetition_fin, annee_naissance, rappel, cree_le';
 
 const categorie = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
 const repetition = (id) => REPETITIONS.find((r) => r.id === (id || '')) || REPETITIONS[0];
@@ -615,6 +617,7 @@ async function afficherAgenda(zone, contexte) {
     }
     if (ev.lieu) details.push(`📍 ${ev.lieu}`);
     if (ev.repetition) details.push(`↻ ${repetition(ev.repetition).court}`);
+    if (ev.rappel) details.push('🔔');
     if (ev.notes) details.push('📝');
 
     // Aujourd'hui : un événement déjà terminé est grisé.
@@ -825,7 +828,7 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
     titre: '', categorie: 'divers', pour_qui: null, enfants_ids: [],
     journee_entiere: true, date_debut: dateTouchee || aujourdhui(), date_fin: dateTouchee || aujourdhui(),
     heure_debut: null, heure_fin: null, lieu: '', notes: '',
-    repetition: null, repetition_fin: null, annee_naissance: null,
+    repetition: null, repetition_fin: null, annee_naissance: null, rappel: null,
   };
 
   // Valeurs en cours de saisie
@@ -839,11 +842,13 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
   let heureFin = heureCourte(depart.heure_fin);
   let rep = depart.repetition || '';
   let repFin = depart.repetition_fin;
+  let rappel = depart.rappel || '';
   let modifie = false;
   // Réglages que la personne a touchés elle-même (les choix
   // proposés d'office par la catégorie ne les écrasent plus).
   let journeeTouchee = !!existant;
   let repTouchee = !!existant;
+  let rappelTouche = !!existant;
 
   // ---------- Titre -------------------------------------------
   const champTitre = h('input', {
@@ -866,6 +871,7 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
       if (!journee && !heureDebut) heureDebut = prochaineHeurePleine();
     }
     if (!repTouchee) rep = cat === 'anniversaire' ? 'annee' : '';
+    ajusterRappel();
     dessinerTout();
   });
 
@@ -881,7 +887,7 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
         type: 'button',
         class: `cal-segment${actif ? ' actif' : ''}`,
         'aria-pressed': actif ? 'true' : 'false',
-        onclick: () => { pourQui = idPersonne; modifie = true; dessinerPersonnes(); },
+        onclick: () => { pourQui = idPersonne; modifie = true; dessinerPersonnes(); dessinerRappel(); },
       }, nomPersonne(idPersonne, moi)));
     }
   }
@@ -932,6 +938,7 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
     journee = caseJournee.checked;
     journeeTouchee = true;
     if (!journee && !heureDebut) heureDebut = prochaineHeurePleine();
+    ajusterRappel();
     dessinerQuand();
   });
 
@@ -1096,6 +1103,51 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
     quitter();
   });
 
+  // ---------- Rappel (alerte envoyée avant l'événement) --------
+  //  Une journée entière n'a pas d'heure : seule « La veille au soir »
+  //  est possible. Le rappel est envoyé aux personnes concernées
+  //  (voir 05d-alertes-reglages.sql).
+  const RAPPELS_AVEC_HEURE = [
+    { id: '', nom: 'Aucun' },
+    { id: '15min', nom: '15 minutes avant' },
+    { id: '1h', nom: '1 heure avant' },
+    { id: 'veille', nom: 'La veille au soir' },
+  ];
+  const RAPPELS_JOURNEE = RAPPELS_AVEC_HEURE.filter((r) => r.id === '' || r.id === 'veille');
+
+  const choixRappel = h('select', { id: 'evenement-rappel' });
+  const aideRappel = h('p', { class: 'cal-aide' });
+  choixRappel.addEventListener('change', () => {
+    rappel = choixRappel.value;
+    rappelTouche = true;
+    dessinerRappel();
+  });
+
+  /** Rappel proposé d'office (seulement si la personne n'y a pas touché) :
+   *  1 heure avant pour les catégories « avec heure » (rendez-vous, sortie). */
+  function ajusterRappel() {
+    if (!rappelTouche) rappel = !journee && categorie(cat).heure ? '1h' : '';
+    dessinerRappel();
+  }
+
+  function destinatairesRappel() {
+    if (!pourQui) return etat.membres.length > 2 ? 'tout le monde' : 'vous deux';
+    return pourQui === moi ? 'toi' : nomPersonne(pourQui, moi);
+  }
+
+  function dessinerRappel() {
+    // Une journée entière n'a pas de « 15 minutes avant » : retour à « Aucun ».
+    if (journee && (rappel === '15min' || rappel === '1h')) rappel = '';
+    const choix = journee ? RAPPELS_JOURNEE : RAPPELS_AVEC_HEURE;
+    vider(choixRappel);
+    for (const r of choix) choixRappel.append(h('option', { value: r.id }, r.nom));
+    choixRappel.value = rappel;
+    aideRappel.textContent = rappel
+      ? `Alerte envoyée à : ${destinatairesRappel()}. Les alertes doivent être activées (Mon compte › 🔔 Alertes).`
+      : '';
+    aideRappel.hidden = !rappel;
+  }
+
   // ---------- Lieu + notes ------------------------------------
   const champLieu = h('input', {
     type: 'text', id: 'evenement-lieu', maxlength: 200, autocomplete: 'off',
@@ -1118,6 +1170,7 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
     dessinerEnfants();
     dessinerQuand();
     dessinerRepetition();
+    dessinerRappel();
   }
 
   // ---------- Enregistrer / annuler ---------------------------
@@ -1166,6 +1219,7 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
       repetition: rep || null,
       repetition_fin: rep ? repFin : null,
       annee_naissance: annee,
+      rappel: rappel || null,
     };
 
     boutonEnregistrer.disabled = true;
@@ -1182,6 +1236,8 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
     memoriser(data);
     modifie = false;
     // Nouvel événement en dehors des jours affichés : l'agenda y va.
+    // (Formulaire ouvert directement, sans passer par l'agenda : on part d'aujourd'hui.)
+    if (!etat.jour) { etat.jour = aujourdhui(); etat.repere = etat.jour; }
     if (!existant && (data.date_debut < etat.jour || data.date_debut > ajouterJours(etat.jour, etat.semaines * 7 - 1))) {
       etat.jour = data.date_debut;
       etat.repere = data.date_debut;
@@ -1233,6 +1289,12 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
       h('label', { for: 'evenement-repetition' }, 'Répéter'),
       choixRepetition,
       zoneRepetition
+    ),
+
+    h('section', { class: 'carte cal-carte cal-champs' },
+      h('label', { for: 'evenement-rappel' }, 'Rappel'),
+      choixRappel,
+      aideRappel
     ),
 
     h('section', { class: 'carte cal-carte cal-champs' },

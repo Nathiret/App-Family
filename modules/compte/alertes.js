@@ -10,11 +10,17 @@
 //    envoie une alerte à CE téléphone seulement.
 //  - « Désactiver sur ce téléphone » : il est retiré de la liste.
 //  - « Mes appareils » : là où mes alertes arrivent.
+//  - « Mes alertes » : quelles alertes je reçois, à quelle heure,
+//    le week-end, titres ou seulement le nombre (table
+//    reglages_alertes, script 05d-alertes-reglages.sql). Valable
+//    pour tous mes appareils ; chaque changement est enregistré
+//    tout de suite.
 //
 //  Sur iPhone, les alertes ne fonctionnent que dans l'app
 //  installée sur l'écran d'accueil (pas dans Safari).
 //
-//  Le choix des alertes et leurs heures arrivent à l'étape 5.5.
+//  Les alertes sont envoyées toutes les 15 minutes, à l'heure de
+//  Bruxelles, par la fonction serveur « alertes-envoi » (étape 5.5).
 //
 //  Les textes affichés sont écrits directement ici : pour en
 //  changer un, cherche la phrase dans ce fichier et modifie-la.
@@ -25,6 +31,27 @@ import { VAPID_CLE_PUBLIQUE } from '../../core/config.js';
 
 // Temps d'attente maximum du petit programme de fond (sw.js).
 const ATTENTE_MAX_MS = 10000;
+
+// ---------- Réglages de départ (mêmes valeurs que 05d-alertes-reglages.sql)
+const DEFAUTS = {
+  resume_actif: true, confie_actif: true, veille_actif: true, rappel_actif: true,
+  heure_resume: '07:30', heure_veille: '20:00', weekend: false, afficher_titres: true,
+};
+const COLONNES_REGLAGES = Object.keys(DEFAUTS).join(', ');
+
+/** Heures proposées, par pas de 15 minutes : de 'HH:MM' à 'HH:MM'. */
+function heuresEntre(debut, fin) {
+  const liste = [];
+  const [h0, m0] = debut.split(':').map(Number);
+  const [h1, m1] = fin.split(':').map(Number);
+  for (let t = h0 * 60 + m0; t <= h1 * 60 + m1; t += 15) {
+    liste.push(`${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
+  }
+  return liste;
+}
+// Doivent rester dans les limites de la base (05d : résumé 04:00-11:45, veille 15:00-22:45).
+const HEURES_RESUME = heuresEntre('04:00', '11:45');
+const HEURES_VEILLE = heuresEntre('15:00', '22:45');
 
 // ---------- Ce que sait faire cet appareil -------------------------
 const ua = navigator.userAgent;
@@ -138,15 +165,18 @@ export async function afficherAlertes(zone, contexte) {
   let appareils = [];          // mes inscriptions (toutes)
   let endpointIci = null;      // l'adresse d'envoi de cet appareil, si inscrite chez Apple
   let occupe = false;
+  let reglages = { ...DEFAUTS };   // mes réglages d'alertes
+  let reglagesOk = true;           // faux si la base ne les a pas donnés
 
   const zoneIci = h('section', { class: 'carte al-carte' });
+  const zoneReglages = h('div', {});
   const zoneAppareils = h('div', {});
   const zoneBas = h('div', {});
 
   zone.append(h('div', { class: 'al' },
     h('a', { class: 'al-retour', href: '#/compte' }, '‹ Mon compte'),
     h('h2', { class: 'al-titre-page' }, 'Alertes'),
-    zoneIci, zoneAppareils, zoneBas));
+    zoneIci, zoneReglages, zoneAppareils, zoneBas));
 
   const actifIci = () => !!endpointIci && appareils.some((a) => a.endpoint === endpointIci);
 
@@ -240,8 +270,116 @@ export async function afficherAlertes(zone, contexte) {
       }, 'Retirer'));
   }
 
+  // ---------- Mes alertes (réglages) ---------------------------
+  /** Interrupteur « on / off » (dessiné en CSS). */
+  function interrupteur(actif, libelle, auChangement) {
+    return h('button', {
+      type: 'button', class: `al-interrupteur${actif ? ' actif' : ''}`,
+      role: 'switch', 'aria-checked': actif ? 'true' : 'false', 'aria-label': libelle,
+      onclick: () => auChangement(!actif),
+    });
+  }
+
+  /** Une alerte : icône, nom, explication, interrupteur et (si activée) l'heure. */
+  function ligneReglage({ icone, nom, detail, cle, cleHeure, heures }) {
+    const actif = reglages[cle];
+    return h('div', { class: 'al-reglage' },
+      h('div', { class: 'al-reglage-tete' },
+        h('span', { class: 'al-ligne-icone', 'aria-hidden': 'true' }, icone),
+        h('span', { class: 'al-ligne-texte' },
+          h('span', { class: 'al-reglage-nom' }, nom),
+          h('span', { class: 'al-ligne-detail' }, detail)),
+        interrupteur(actif, nom, (v) => enregistrer({ [cle]: v }))),
+      actif && cleHeure
+        ? h('div', { class: 'al-heure' },
+            h('span', {}, 'Heure'),
+            h('select', {
+              class: 'al-select-heure', 'aria-label': `Heure : ${nom}`,
+              onchange: (ev) => enregistrer({ [cleHeure]: ev.target.value }),
+            }, heures.map((t) => h('option', { value: t, selected: t === reglages[cleHeure] }, t))))
+        : null);
+  }
+
+  function dessinerReglages() {
+    vider(zoneReglages);
+    if (!reglagesOk) {
+      ajouter(zoneReglages, h('section', { class: 'carte al-carte' },
+        h('h3', { class: 'al-sous-titre' }, 'Mes alertes'),
+        h('p', { class: 'al-texte' }, 'Réglages indisponibles pour le moment. Vérifie ta connexion internet puis reviens ici.')));
+      return;
+    }
+    const titres = reglages.afficher_titres;
+    ajouter(zoneReglages,
+      h('section', { class: 'carte al-carte al-reglages' },
+        h('h3', { class: 'al-sous-titre' }, 'Mes alertes'),
+        h('p', { class: 'petit al-sous-note' }, 'Valable pour tous tes appareils. Heures de Bruxelles.'),
+        ligneReglage({
+          icone: '☀️', nom: 'Résumé du matin', cle: 'resume_actif', cleHeure: 'heure_resume', heures: HEURES_RESUME,
+          detail: 'Tâches du jour et en retard, événements du jour. Rien à dire = pas d’alerte.',
+        }),
+        ligneReglage({
+          icone: '👉', nom: 'Tâche confiée', cle: 'confie_actif',
+          detail: 'Tout de suite, quand quelqu’un te confie une tâche.',
+        }),
+        ligneReglage({
+          icone: '❗', nom: 'Veille au soir', cle: 'veille_actif', cleHeure: 'heure_veille', heures: HEURES_VEILLE,
+          detail: 'Tâches importantes du lendemain.',
+        }),
+        ligneReglage({
+          icone: '📅', nom: 'Rappel d’événement', cle: 'rappel_actif',
+          detail: 'Avant un événement, si tu as choisi un rappel dessus (15 min, 1 h ou la veille).',
+        })),
+      h('section', { class: 'carte al-carte al-reglages' },
+        h('div', { class: 'al-reglage' },
+          h('div', { class: 'al-reglage-tete' },
+            h('span', { class: 'al-ligne-icone', 'aria-hidden': 'true' }, '🗓️'),
+            h('span', { class: 'al-ligne-texte' },
+              h('span', { class: 'al-reglage-nom' }, 'Aussi le week-end'),
+              h('span', { class: 'al-ligne-detail' },
+                'Résumé et veille pour le samedi et le dimanche. Les rappels d’événements et les tâches confiées partent toujours.')),
+            interrupteur(reglages.weekend, 'Aussi le week-end', (v) => enregistrer({ weekend: v })))),
+        h('div', { class: 'al-reglage' },
+          h('div', { class: 'al-reglage-nom al-reglage-seul' }, 'Sur l’écran verrouillé'),
+          h('div', { class: 'al-segments', role: 'group', 'aria-label': 'Sur l’écran verrouillé' },
+            [[true, 'Afficher les titres'], [false, 'Seulement le nombre']].map(([valeur, texte]) => h('button', {
+              type: 'button', class: `al-segment${titres === valeur ? ' actif' : ''}`,
+              'aria-pressed': titres === valeur ? 'true' : 'false',
+              onclick: () => { if (titres !== valeur) enregistrer({ afficher_titres: valeur }); },
+            }, texte))),
+          h('p', { class: 'petit al-note-segments' },
+            titres
+              ? 'Les titres s’affichent (ex. « ❗ Appeler la crèche »). Les notes ne s’affichent jamais.'
+              : 'Seulement des nombres (ex. « 2 tâches aujourd’hui · 1 événement »). Rien de lisible sur l’écran verrouillé.'))));
+  }
+
+  /** Enregistre tout de suite ; en cas d'échec, on revient à l'état d'avant. */
+  async function enregistrer(changement) {
+    const avant = { ...reglages };
+    Object.assign(reglages, changement);
+    dessinerReglages();
+    const { error } = await supabase.from('reglages_alertes')
+      .upsert({ user_id: moi, ...changement }, { onConflict: 'user_id' });
+    if (error) {
+      console.error('Alertes : réglage non enregistré', error);
+      reglages = avant;
+      dessinerReglages();
+      message(`Réglage non enregistré : ${error.message}`, 'erreur');
+    }
+  }
+
   // ---------- Lecture ------------------------------------------
   async function charger() {
+    // Mes réglages (si la base ne répond pas : on le dit, sans bloquer le reste).
+    const lecture = await supabase.from('reglages_alertes')
+      .select(COLONNES_REGLAGES).eq('user_id', moi).maybeSingle();
+    reglagesOk = !lecture.error;
+    if (lecture.error) console.error('Alertes : réglages illisibles', lecture.error);
+    else if (lecture.data) {
+      reglages = { ...DEFAUTS, ...lecture.data };
+      reglages.heure_resume = String(reglages.heure_resume).slice(0, 5);
+      reglages.heure_veille = String(reglages.heure_veille).slice(0, 5);
+    }
+
     const { data, error } = await supabase.from('abonnements_push')
       .select('id, endpoint, appareil, derniere_alerte, cree_le')
       .eq('user_id', moi)
@@ -264,6 +402,7 @@ export async function afficherAlertes(zone, contexte) {
       message(e.message, 'erreur');
     }
     dessiner();
+    dessinerReglages();
   }
 
   // ---------- Actions ------------------------------------------
@@ -363,6 +502,7 @@ export async function afficherAlertes(zone, contexte) {
   try {
     await charger();
     dessiner();
+    dessinerReglages();
   } catch (e) {
     vider(zoneIci);
     zoneIci.append(h('p', { class: 'vide' }, 'Impossible de charger les alertes. Vérifie ta connexion.'));

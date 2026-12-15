@@ -23,6 +23,9 @@ const TABLES = [
   'evenements',
   'flux_calendrier',
   'abonnements_push',
+  'reglages_alertes',
+  'alertes_envoyees',
+  'alertes_confiees',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
@@ -114,6 +117,8 @@ const FONCTIONS_SERVEUR = [
   { nom: 'flux_calendrier_ics', parametres: { p_jeton: '0'.repeat(64) } },
   { nom: 'alertes_abonnement_test', parametres: { p_user: '00000000-0000-0000-0000-000000000000', p_endpoint: 'https://web.push.apple.com/test' } },
   { nom: 'alertes_noter_envoi', parametres: { p_endpoint: 'https://web.push.apple.com/test', p_reussi: true } },
+  { nom: 'alertes_a_envoyer', parametres: {} },
+  { nom: 'alertes_annuler', parametres: { p_user: '00000000-0000-0000-0000-000000000000', p_cle: 'test' } },
   // Réservée aux personnes connectées (inscription d'un téléphone).
   { nom: 'abonnement_push_enregistrer', libelle: 'refusée aux visiteurs',
     parametres: { p_endpoint: 'https://web.push.apple.com/test', p_p256dh: 'x', p_auth: 'x', p_appareil: 'test' } },

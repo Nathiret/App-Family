@@ -119,3 +119,94 @@
   cursor: pointer;
 }
 .al-retirer:disabled { opacity: 0.5; }
+
+
+/* =============================================================
+   RÉGLAGES D'ALERTES (page Alertes : « Mes alertes »)
+   ============================================================= */
+.al-sous-note { margin: 0 0 0.3rem; }
+.al-reglage { padding: 0.15rem 0; border-top: 1px solid var(--greige); }
+.al-reglage:first-of-type { border-top: none; }
+.al-sous-note + .al-reglage { border-top: none; }
+.al-reglage-tete {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 56px;
+  padding: 0.3rem 0;
+}
+.al-reglage-nom { font-weight: 500; }
+.al-reglage-seul { padding: 0.55rem 0 0.4rem; }
+.al-reglage .al-ligne-detail { line-height: 1.3; }
+
+/* Interrupteur « on / off » (51 × 31, comme sur l'iPhone) */
+.al-interrupteur {
+  flex: none;
+  position: relative;
+  width: 51px;
+  height: 31px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--greige-moyen);
+  cursor: pointer;
+  transition: background 0.18s;
+}
+.al-interrupteur::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.3);
+  transition: transform 0.18s;
+}
+.al-interrupteur.actif { background: var(--accent); }
+.al-interrupteur.actif::after { transform: translateX(20px); }
+
+/* Heure d'une alerte (sous son nom) */
+.al-heure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0 0 0.45rem 2.25rem;
+  padding: 0.1rem 0 0.1rem 0.1rem;
+  color: var(--greige-fonce);
+  font-size: 0.92rem;
+}
+.al-heure select.al-select-heure {
+  width: auto;
+  min-width: 7.2rem;
+  min-height: 42px;
+  padding: 0.4rem 0.8rem;
+  font-size: 17px;
+}
+
+/* Écran verrouillé : deux choix côte à côte */
+.al-segments {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.4rem;
+}
+.al-segment {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--greige-moyen);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.al-segment.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.al-segment:active { transform: scale(0.98); }
+.al-note-segments { margin: 0.5rem 0 0.3rem; line-height: 1.35; }
