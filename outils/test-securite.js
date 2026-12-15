@@ -152,6 +152,7 @@ async function testerFonctionServeur({ nom, parametres, libelle = 'réservée au
 // connectées : sans connexion, elles doivent répondre « 401 ».
 const FONCTIONS_EN_LIGNE = [
   'alerte-test',
+  'alertes-envoi',
 ];
 
 async function testerFonctionEnLigne(nom) {
