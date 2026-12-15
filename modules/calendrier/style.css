@@ -310,6 +310,54 @@ a.bouton { text-decoration: none; }
 .cal-suite { min-height: 46px; margin-top: 0.4rem; font-weight: 500; }
 .cal-astuce { margin-top: 0.8rem; }
 
+/* Lien « Voir l'agenda dans l'app Calendrier de l'iPhone » */
+.cal-lien-iphone {
+  display: block;
+  margin: 0.2rem auto 0.4rem;
+  padding: 0.7rem 0.5rem;
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+.cal-lien-iphone:active { opacity: 0.6; }
+
+/* ---------- Calendrier de l'iPhone (abonnement) ---------- */
+.abo-intro { margin: 0 0 0.4rem; line-height: 1.4; }
+.abo-points {
+  margin: 0 0 0.2rem;
+  padding-left: 1.1rem;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--greige-fonce);
+}
+.abo-points li + li { margin-top: 0.2rem; }
+.abo-bouton { min-height: 48px; margin-top: 0.7rem; text-decoration: none; white-space: nowrap; }
+.abo-bouton + .abo-bouton { margin-top: 0.5rem; }
+.abo-etat { margin: 0.6rem 0 0; text-align: center; }
+.abo-chargement { padding: 1.2rem 0 0.4rem; }
+.abo-champ { margin-top: 0.6rem; font-size: 15px; }
+.abo-titre { font-size: 1rem; margin: 0 0 0.3rem; }
+.abo-texte { margin: 0; line-height: 1.4; }
+.abo-changer { min-height: 44px; margin-top: 0.5rem; }
+
+.cal-carte.abo-aide { padding: 0; }
+.abo-aide summary {
+  padding: 0.8rem 0.9rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--greige-fonce);
+  cursor: pointer;
+}
+.abo-aide ol {
+  margin: 0;
+  padding: 0 0.9rem 0.85rem 2.1rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.abo-aide li + li { margin-top: 0.3rem; }
+
 /* ---------- Formulaire ---------- */
 .cal-retour {
   display: inline-block;

@@ -4,12 +4,32 @@
 //  - Affiche le compte connecté
 //  - Permet de changer son mot de passe
 //  - Bouton de déconnexion
+//  - Lien « 📲 Calendrier de l'iPhone » (abonnement Apple
+//    Calendrier, page fournie par le module Calendrier :
+//    modules/calendrier/abonnement.js)
+//
+//  Adresses :
+//    #/compte                            la page du compte
+//    #/compte/calendrier-iphone[/agenda] le calendrier de l'iPhone
 // =============================================================
 
 import { h } from '../../core/ui.js';
 import { changerMotDePasse, seDeconnecter } from '../../core/auth.js';
 
 const LONGUEUR_MINIMALE = 10;
+
+function chargerStyle() {
+  if (document.querySelector('link[data-module="compte"]')) return;
+  document.head.append(h('link', { rel: 'stylesheet', href: 'modules/compte/style.css', 'data-module': 'compte' }));
+}
+
+/** Une ligne de lien « icône  texte  › ». */
+function ligneLien(icone, texte, adresse) {
+  return h('a', { class: 'compte-lien', href: adresse },
+    h('span', { class: 'compte-lien-icone', 'aria-hidden': 'true' }, icone),
+    h('span', { class: 'compte-lien-texte' }, texte),
+    h('span', { class: 'compte-lien-fleche', 'aria-hidden': 'true' }));
+}
 
 export default {
   id: 'compte',
@@ -19,6 +39,28 @@ export default {
 
   async afficher(zone, contexte) {
     const { utilisateur, membre, message } = contexte;
+    chargerStyle();
+
+    // Sous-page « Calendrier de l'iPhone » (chargée seulement si le
+    // module Calendrier est présent : sinon, retour à la page du compte).
+    const [, sousPage, origine] = location.hash.replace(/^#\/?/, '').split('/');
+    if (sousPage === 'calendrier-iphone') {
+      try {
+        const { afficherAbonnement } = await import('../calendrier/abonnement.js');
+        return await afficherAbonnement(zone, contexte, { depuisAgenda: origine === 'agenda' });
+      } catch (e) {
+        console.error('Calendrier de l’iPhone indisponible', e);
+        location.replace('#/compte');
+        return;
+      }
+    }
+
+    // Réglages (plus tard aussi : 🔔 Alertes).
+    const liens = [];
+    if ((contexte.modules || []).some((m) => m.id === 'calendrier')) {
+      liens.push(ligneLien('📲', 'Calendrier de l’iPhone', '#/compte/calendrier-iphone'));
+    }
+    if (liens.length) zone.append(h('nav', { class: 'carte compte-liens', 'aria-label': 'Réglages' }, ...liens));
 
     zone.append(
       h('div', { class: 'carte' },

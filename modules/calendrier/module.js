@@ -439,7 +439,12 @@ async function afficherAgenda(zone, contexte) {
 
   const zoneListe = h('div', { class: 'cal-agenda' });
   const zoneBas = h('div', {});
-  zone.append(haut, mois, zoneListe, zoneBas);
+  // Lien vers l'abonnement Apple Calendrier (page dans « Mon compte »).
+  const lienIphone = h('a', {
+    class: 'cal-lien-iphone', href: '#/compte/calendrier-iphone/agenda',
+    onclick: () => { etat.defilement = window.scrollY; },
+  }, '📲 Afficher dans le Calendrier de l’iPhone');
+  zone.append(haut, mois, zoneListe, zoneBas, lienIphone);
 
   /** Événements de la vue choisie (mes = les miens + ceux à deux). */
   const evenementsDeLaVue = () =>

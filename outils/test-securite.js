@@ -107,9 +107,40 @@ async function testerInscription() {
   }
 }
 
+// Fonctions réservées au serveur : un visiteur ne doit pas pouvoir
+// les appeler (ex. celle qui fabrique le calendrier de l'iPhone).
+const FONCTIONS_SERVEUR = [
+  { nom: 'flux_calendrier_ics', parametres: { p_jeton: '0'.repeat(64) } },
+];
+
+async function testerFonctionServeur({ nom, parametres }) {
+  try {
+    const rep = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nom}`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_CLE_PUBLIQUE, 'Content-Type': 'application/json' },
+      body: JSON.stringify(parametres),
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    const corps = await rep.json().catch(() => null);
+    if (rep.ok) {
+      ligne(false, `Fonction « ${nom} » : appelable sans connexion ! Préviens Claude.`);
+    } else if (rep.status === 401 || rep.status === 403 || (corps && corps.code === '42501')) {
+      ligne(true, `Fonction « ${nom} » : réservée au serveur.`);
+    } else if (rep.status === 404 || (corps && corps.code === 'PGRST202')) {
+      ligne(null, `Fonction « ${nom} » : introuvable (le script SQL a-t-il été lancé ?).`);
+    } else {
+      ligne(null, `Fonction « ${nom} » : réponse inattendue (code ${rep.status}).`);
+    }
+  } catch (e) {
+    ligne(null, `Fonction « ${nom} » : test impossible (${e.message}).`);
+  }
+}
+
 await testerInscription();
 for (const t of TABLES) await testerTable(t);
 for (const c of STOCKAGES) await testerStockage(c);
+for (const f of FONCTIONS_SERVEUR) await testerFonctionServeur(f);
 
 zone.replaceChildren(...lignes);
 const bilan = document.createElement('p');

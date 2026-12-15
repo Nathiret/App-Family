@@ -1,0 +1,30 @@
+/* =============================================================
+   MODULE « MON COMPTE » — style propre
+   ============================================================= */
+
+/* Liste de liens « icône  texte  › » (Calendrier de l'iPhone…) */
+.compte-liens { padding: 0.2rem 0; }
+.compte-lien {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 52px;
+  padding: 0.4rem 1rem;
+  color: var(--texte);
+  text-decoration: none;
+  border-top: 1px solid var(--greige);
+}
+.compte-lien:first-child { border-top: none; }
+.compte-lien:active { background: var(--accent-doux); }
+.compte-lien-icone { font-size: 1.3rem; width: 1.6rem; text-align: center; flex: none; }
+.compte-lien-texte { flex: 1; font-weight: 500; }
+/* Chevron « › » dessiné en CSS (bien centré) */
+.compte-lien-fleche {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.2rem;
+  border-top: 2px solid var(--greige-moyen);
+  border-right: 2px solid var(--greige-moyen);
+  transform: rotate(45deg);
+}
