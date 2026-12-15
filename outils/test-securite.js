@@ -19,6 +19,9 @@ const TABLES = [
   'recettes',
   'repas_planifies',
   'taches',
+  'enfants',
+  'evenements',
+  'flux_calendrier',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
