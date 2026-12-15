@@ -490,7 +490,7 @@ begin
   confiees as (
     select c.destinataire as user_id,
            'confie:' || c.id::text as cle,
-           case when g.afficher_titres then '👉 ' || n.expediteur || ' t’a confié'
+           case when g.afficher_titres then '👉 ' || n.expediteur || ' t’a confié une tâche'
                 else '👉 Nouvelle tâche' end as titre,
            case when g.afficher_titres then left(t.titre, 100)
                 else n.expediteur || ' t’a confié une tâche' end as texte,
