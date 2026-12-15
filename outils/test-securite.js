@@ -119,6 +119,7 @@ const FONCTIONS_SERVEUR = [
   { nom: 'alertes_noter_envoi', parametres: { p_endpoint: 'https://web.push.apple.com/test', p_reussi: true } },
   { nom: 'alertes_a_envoyer', parametres: {} },
   { nom: 'alertes_annuler', parametres: { p_user: '00000000-0000-0000-0000-000000000000', p_cle: 'test' } },
+  { nom: 'alertes_cle_valide', parametres: { p_cle: 'test' } },
   // Réservée aux personnes connectées (inscription d'un téléphone).
   { nom: 'abonnement_push_enregistrer', libelle: 'refusée aux visiteurs',
     parametres: { p_endpoint: 'https://web.push.apple.com/test', p_p256dh: 'x', p_auth: 'x', p_appareil: 'test' } },
