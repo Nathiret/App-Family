@@ -4,12 +4,14 @@
 //  - Affiche le compte connecté
 //  - Permet de changer son mot de passe
 //  - Bouton de déconnexion
+//  - Lien « 🔔 Alertes » (notifications : page modules/compte/alertes.js)
 //  - Lien « 📲 Calendrier de l'iPhone » (abonnement Apple
 //    Calendrier, page fournie par le module Calendrier :
 //    modules/calendrier/abonnement.js)
 //
 //  Adresses :
 //    #/compte                            la page du compte
+//    #/compte/alertes                    les alertes
 //    #/compte/calendrier-iphone[/agenda] le calendrier de l'iPhone
 // =============================================================
 
@@ -44,6 +46,10 @@ export default {
     // Sous-page « Calendrier de l'iPhone » (chargée seulement si le
     // module Calendrier est présent : sinon, retour à la page du compte).
     const [, sousPage, origine] = location.hash.replace(/^#\/?/, '').split('/');
+    if (sousPage === 'alertes') {
+      const { afficherAlertes } = await import('./alertes.js');
+      return afficherAlertes(zone, contexte);
+    }
     if (sousPage === 'calendrier-iphone') {
       try {
         const { afficherAbonnement } = await import('../calendrier/abonnement.js');
@@ -55,8 +61,8 @@ export default {
       }
     }
 
-    // Réglages (plus tard aussi : 🔔 Alertes).
-    const liens = [];
+    // Réglages.
+    const liens = [ligneLien('🔔', 'Alertes', '#/compte/alertes')];
     if ((contexte.modules || []).some((m) => m.id === 'calendrier')) {
       liens.push(ligneLien('📲', 'Calendrier de l’iPhone', '#/compte/calendrier-iphone'));
     }

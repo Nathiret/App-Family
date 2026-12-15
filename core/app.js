@@ -171,4 +171,11 @@ surChangementConnexion((evenement) => {
   if (evenement === 'SIGNED_OUT') recommencer();
 });
 
+// Petit programme de fond (sw.js) : reçoit les alertes même app
+// fermée. Il ne garde aucune page en mémoire (pas de cache).
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
+    .catch((e) => console.error('Alertes : sw.js non enregistré', e));
+}
+
 demarrer();

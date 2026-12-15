@@ -22,6 +22,7 @@ const TABLES = [
   'enfants',
   'evenements',
   'flux_calendrier',
+  'abonnements_push',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
@@ -111,9 +112,14 @@ async function testerInscription() {
 // les appeler (ex. celle qui fabrique le calendrier de l'iPhone).
 const FONCTIONS_SERVEUR = [
   { nom: 'flux_calendrier_ics', parametres: { p_jeton: '0'.repeat(64) } },
+  { nom: 'alertes_abonnement_test', parametres: { p_user: '00000000-0000-0000-0000-000000000000', p_endpoint: 'https://web.push.apple.com/test' } },
+  { nom: 'alertes_noter_envoi', parametres: { p_endpoint: 'https://web.push.apple.com/test', p_reussi: true } },
+  // Réservée aux personnes connectées (inscription d'un téléphone).
+  { nom: 'abonnement_push_enregistrer', libelle: 'refusée aux visiteurs',
+    parametres: { p_endpoint: 'https://web.push.apple.com/test', p_p256dh: 'x', p_auth: 'x', p_appareil: 'test' } },
 ];
 
-async function testerFonctionServeur({ nom, parametres }) {
+async function testerFonctionServeur({ nom, parametres, libelle = 'réservée au serveur' }) {
   try {
     const rep = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nom}`, {
       method: 'POST',
@@ -126,7 +132,7 @@ async function testerFonctionServeur({ nom, parametres }) {
     if (rep.ok) {
       ligne(false, `Fonction « ${nom} » : appelable sans connexion ! Préviens Claude.`);
     } else if (rep.status === 401 || rep.status === 403 || (corps && corps.code === '42501')) {
-      ligne(true, `Fonction « ${nom} » : réservée au serveur.`);
+      ligne(true, `Fonction « ${nom} » : ${libelle}.`);
     } else if (rep.status === 404 || (corps && corps.code === 'PGRST202')) {
       ligne(null, `Fonction « ${nom} » : introuvable (le script SQL a-t-il été lancé ?).`);
     } else {
@@ -137,10 +143,40 @@ async function testerFonctionServeur({ nom, parametres }) {
   }
 }
 
+// Fonctions en ligne (Edge Functions) réservées aux personnes
+// connectées : sans connexion, elles doivent répondre « 401 ».
+const FONCTIONS_EN_LIGNE = [
+  'alerte-test',
+];
+
+async function testerFonctionEnLigne(nom) {
+  try {
+    const rep = await fetch(`${SUPABASE_URL}/functions/v1/${nom}`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_CLE_PUBLIQUE, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: 'https://web.push.apple.com/test' }),
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    if (rep.status === 401) {
+      ligne(true, `Fonction en ligne « ${nom} » : refusée sans connexion.`);
+    } else if (rep.ok) {
+      ligne(false, `Fonction en ligne « ${nom} » : utilisable sans connexion ! Préviens Claude.`);
+    } else if (rep.status === 404) {
+      ligne(null, `Fonction en ligne « ${nom} » : introuvable (a-t-elle été déployée ?).`);
+    } else {
+      ligne(null, `Fonction en ligne « ${nom} » : réponse inattendue (code ${rep.status}).`);
+    }
+  } catch (e) {
+    ligne(null, `Fonction en ligne « ${nom} » : test impossible (${e.message}).`);
+  }
+}
+
 await testerInscription();
 for (const t of TABLES) await testerTable(t);
 for (const c of STOCKAGES) await testerStockage(c);
 for (const f of FONCTIONS_SERVEUR) await testerFonctionServeur(f);
+for (const f of FONCTIONS_EN_LIGNE) await testerFonctionEnLigne(f);
 
 zone.replaceChildren(...lignes);
 const bilan = document.createElement('p');

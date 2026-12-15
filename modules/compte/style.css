@@ -28,3 +28,94 @@
   border-right: 2px solid var(--greige-moyen);
   transform: rotate(45deg);
 }
+
+
+/* =============================================================
+   PAGE « ALERTES » (modules/compte/alertes.js)
+   ============================================================= */
+.al-retour {
+  display: inline-block;
+  margin: -0.3rem 0 0.3rem;
+  padding: 0.3rem 0;
+  font-size: 0.95rem;
+  text-decoration: none;
+  color: var(--greige-fonce);
+}
+.al-titre-page { font-size: 1.15rem; margin: 0 0 0.6rem 0.2rem; }
+.al-carte { padding: 0.8rem 0.9rem 0.85rem; }
+.al-chargement { padding: 1.2rem 0 0.4rem; }
+
+/* État de cet appareil : « ✅ Activées sur ce téléphone » */
+.al-etat {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}
+.al-etat-icone { font-size: 1.25rem; width: 1.6rem; text-align: center; flex: none; }
+.al-etat.actif { color: var(--succes); }
+.al-etat.bloque { color: var(--erreur); }
+.al-texte { margin: 0; line-height: 1.4; }
+.al-bouton { min-height: 48px; margin-top: 0.7rem; white-space: nowrap; }
+.al-note { margin: 0.55rem 0 0; text-align: center; line-height: 1.35; }
+.al-etapes { margin: 0.5rem 0 0; padding-left: 1.3rem; line-height: 1.4; }
+.al-etapes li + li { margin-top: 0.2rem; }
+.al-chemin {
+  margin: 0.55rem 0 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: var(--accent-doux);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.al-desactiver { min-height: 44px; margin-top: 0; white-space: nowrap; }
+
+/* Mes appareils */
+.al-sous-titre { font-size: 1rem; margin: 0 0 0.2rem; }
+.al-liste { list-style: none; margin: 0; padding: 0; }
+.al-ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 52px;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--greige);
+}
+.al-ligne:first-child { border-top: none; }
+.al-ligne-icone { font-size: 1.2rem; width: 1.6rem; text-align: center; flex: none; }
+.al-ligne-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.al-ligne-nom {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.al-ligne-detail { font-size: 0.85rem; color: var(--greige-fonce); }
+.al-badge {
+  flex: none;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent-doux);
+  color: var(--greige-fonce);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.al-retirer {
+  flex: none;
+  min-height: 36px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--greige-moyen);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--erreur);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.al-retirer:disabled { opacity: 0.5; }

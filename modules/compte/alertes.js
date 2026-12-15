@@ -1,0 +1,387 @@
+// =============================================================
+//  ALERTES (notifications) — étape 5.4
+// =============================================================
+//  Page « Mon compte › 🔔 Alertes ».   Adresse : #/compte/alertes
+//
+//  - « Activer les alertes » : l'iPhone demande l'autorisation,
+//    puis ce téléphone est inscrit (table abonnements_push, via la
+//    fonction abonnement_push_enregistrer de 05c-alertes.sql).
+//  - « Envoyer une alerte test » : la fonction serveur alerte-test
+//    envoie une alerte à CE téléphone seulement.
+//  - « Désactiver sur ce téléphone » : il est retiré de la liste.
+//  - « Mes appareils » : là où mes alertes arrivent.
+//
+//  Sur iPhone, les alertes ne fonctionnent que dans l'app
+//  installée sur l'écran d'accueil (pas dans Safari).
+//
+//  Le choix des alertes et leurs heures arrivent à l'étape 5.5.
+//
+//  Les textes affichés sont écrits directement ici : pour en
+//  changer un, cherche la phrase dans ce fichier et modifie-la.
+// =============================================================
+
+import { h, vider } from '../../core/ui.js';
+import { VAPID_CLE_PUBLIQUE } from '../../core/config.js';
+
+// Temps d'attente maximum du petit programme de fond (sw.js).
+const ATTENTE_MAX_MS = 10000;
+
+// ---------- Ce que sait faire cet appareil -------------------------
+const ua = navigator.userAgent;
+const EST_IPAD = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const EST_IOS = EST_IPAD || /iPhone|iPod/.test(ua);
+const EST_MOBILE = EST_IOS || /Android/.test(ua);
+const ICI = EST_MOBILE ? 'ce téléphone' : 'cet ordinateur';
+const ICI_MAJ = EST_MOBILE ? 'Ce téléphone' : 'Cet ordinateur';
+
+function estInstallee() {
+  return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+function alertesPossibles() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+/** Nom court de l'appareil, enregistré avec l'inscription. */
+function nomAppareil() {
+  if (EST_IPAD) return 'iPad';
+  if (/iPhone|iPod/.test(ua)) return 'iPhone';
+  if (/Android/.test(ua)) return 'Android';
+  const nav = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'navigateur';
+  const systeme = /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Ordinateur';
+  return `${systeme} · ${nav}`;
+}
+
+// ---------- Outils -------------------------------------------------
+function versB64(tampon) {
+  let t = '';
+  for (const o of new Uint8Array(tampon)) t += String.fromCharCode(o);
+  return btoa(t).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+function deB64(texte) {
+  const b = texte.replaceAll('-', '+').replaceAll('_', '/').padEnd(Math.ceil(texte.length / 4) * 4, '=');
+  return Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+}
+
+/** Ajoute des éléments en ignorant les vides (jamais « null » affiché). */
+function ajouter(zone, ...elements) {
+  zone.append(...elements.filter((e) => e !== null && e !== undefined && e !== false));
+}
+
+const deux = (n) => String(n).padStart(2, '0');
+
+/** « à l'instant », « aujourd'hui à 17:42 », « hier à 08:10 », « le lun. 14 déc. à 09:00 » */
+function quand(texteDate) {
+  const d = new Date(texteDate);
+  if (Number.isNaN(d.getTime())) return '';
+  const maintenant = new Date();
+  if (maintenant - d < 60 * 1000) return 'à l’instant';
+  const heure = `${deux(d.getHours())}:${deux(d.getMinutes())}`;
+  const jour = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ecart = Math.round((jour(maintenant) - jour(d)) / 86400000);
+  if (ecart === 0) return `aujourd’hui à ${heure}`;
+  if (ecart === 1) return `hier à ${heure}`;
+  const options = { weekday: 'short', day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== maintenant.getFullYear()) options.year = 'numeric';
+  return `le ${d.toLocaleDateString('fr-BE', options)} à ${heure}`;
+}
+
+/** Le petit programme de fond (sw.js), prêt à l'emploi. */
+async function programmeDeFond() {
+  if (!(await navigator.serviceWorker.getRegistration('./'))) {
+    await navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
+  }
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_, refus) => setTimeout(() => refus(new Error('Le programme des alertes ne démarre pas. Ferme l’app et rouvre-la.')), ATTENTE_MAX_MS)),
+  ]);
+}
+
+/** L'inscription de cet appareil chez Apple/Google (ou null). */
+async function inscriptionIci() {
+  const reg = await navigator.serviceWorker.getRegistration('./');
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+
+/** Vrai si l'inscription a été faite avec la clé d'envoi actuelle. */
+function memeCle(inscription) {
+  const cle = inscription.options && inscription.options.applicationServerKey;
+  if (!cle) return true;
+  const a = new Uint8Array(cle);
+  const b = deB64(VAPID_CLE_PUBLIQUE);
+  return a.length === b.length && a.every((o, i) => o === b[i]);
+}
+
+/** Message d'erreur lisible renvoyé par la fonction serveur. */
+async function texteErreurFonction(erreur) {
+  try {
+    const corps = await erreur.context.json();
+    if (corps && typeof corps.erreur === 'string') return { texte: corps.erreur, statut: erreur.context.status };
+  } catch (_) { /* pas de réponse lisible */ }
+  return { texte: 'Envoi impossible. Vérifie ta connexion internet.', statut: 0 };
+}
+
+function chargerStyle() {
+  if (document.querySelector('link[data-module="compte"]')) return;
+  document.head.append(h('link', { rel: 'stylesheet', href: 'modules/compte/style.css', 'data-module': 'compte' }));
+}
+
+let nettoyagePrecedent = null;
+
+
+export async function afficherAlertes(zone, contexte) {
+  chargerStyle();
+  if (nettoyagePrecedent) nettoyagePrecedent();
+  const { supabase, message } = contexte;
+  const moi = contexte.utilisateur.id;
+
+  let appareils = [];          // mes inscriptions (toutes)
+  let endpointIci = null;      // l'adresse d'envoi de cet appareil, si inscrite chez Apple
+  let occupe = false;
+
+  const zoneIci = h('section', { class: 'carte al-carte' });
+  const zoneAppareils = h('div', {});
+  const zoneBas = h('div', {});
+
+  zone.append(h('div', { class: 'al' },
+    h('a', { class: 'al-retour', href: '#/compte' }, '‹ Mon compte'),
+    h('h2', { class: 'al-titre-page' }, 'Alertes'),
+    zoneIci, zoneAppareils, zoneBas));
+
+  const actifIci = () => !!endpointIci && appareils.some((a) => a.endpoint === endpointIci);
+
+  // ---------- Dessin -------------------------------------------
+  function etat(icone, texte, classe = '') {
+    return h('p', { class: `al-etat ${classe}`.trim() },
+      h('span', { class: 'al-etat-icone', 'aria-hidden': 'true' }, icone), texte);
+  }
+
+  function dessiner() {
+    vider(zoneIci);
+    vider(zoneAppareils);
+    vider(zoneBas);
+
+    // 1) Appareil qui ne peut pas recevoir d'alertes
+    if (EST_IOS && !estInstallee()) {
+      ajouter(zoneIci,
+        etat('📲', 'À ouvrir depuis l’écran d’accueil'),
+        h('p', { class: 'al-texte' },
+          'Sur iPhone, les alertes ne fonctionnent que dans l’app installée sur l’écran d’accueil, pas dans Safari.'),
+        h('ol', { class: 'al-etapes' },
+          h('li', {}, 'Ferme Safari.'),
+          h('li', {}, 'Ouvre l’app « Famille » depuis l’écran d’accueil.'),
+          h('li', {}, 'Reviens ici : Mon compte › Alertes.')),
+        h('p', { class: 'petit al-note' },
+          'Pas encore d’icône ? Dans Safari : bouton Partager › « Sur l’écran d’accueil ».'));
+    } else if (!alertesPossibles()) {
+      ajouter(zoneIci,
+        etat('🚫', 'Alertes impossibles ici'),
+        h('p', { class: 'al-texte' }, 'Ce navigateur ne permet pas de recevoir les alertes de l’app.'));
+
+    // 2) Alertes bloquées dans les réglages
+    } else if (Notification.permission === 'denied') {
+      ajouter(zoneIci,
+        etat('🔕', 'Alertes bloquées', 'bloque'),
+        h('p', { class: 'al-texte' },
+          `Les alertes de l’app ont été refusées sur ${ICI}. Pour les débloquer :`),
+        EST_IOS
+          ? h('p', { class: 'al-chemin' }, 'Réglages › Notifications › Famille › Autoriser les notifications')
+          : h('p', { class: 'al-chemin' }, 'Cadenas à gauche de l’adresse › Notifications › Autoriser'),
+        h('p', { class: 'petit al-note' }, 'Puis reviens ici et touche « Activer les alertes ».'));
+
+    // 3) Pas encore activées ici
+    } else if (!actifIci()) {
+      ajouter(zoneIci,
+        etat('🔔', `Pas activées sur ${ICI}`),
+        h('p', { class: 'al-texte' },
+          'Les alertes arrivent même quand l’app est fermée, comme un message.'),
+        h('button', {
+          type: 'button', class: 'bouton principal large al-bouton', disabled: occupe, onclick: activer,
+        }, occupe ? 'Activation…' : 'Activer les alertes'),
+        EST_IOS
+          ? h('p', { class: 'petit al-note' }, 'L’iPhone va te demander l’autorisation : touche « Autoriser ».')
+          : null);
+
+    // 4) Activées ici
+    } else {
+      ajouter(zoneIci,
+        etat('✅', `Activées sur ${ICI}`, 'actif'),
+        h('button', {
+          type: 'button', class: 'bouton principal large al-bouton', disabled: occupe, onclick: tester,
+        }, occupe ? 'Envoi…' : 'Envoyer une alerte test'),
+        h('p', { class: 'petit al-note' },
+          'Sur l’écran verrouillé, les alertes restent courtes : jamais de notes.'));
+      zoneBas.append(h('button', {
+        type: 'button', class: 'bouton discret large al-desactiver', disabled: occupe, onclick: desactiver,
+      }, `Désactiver sur ${ICI}`));
+    }
+
+    // Mes appareils (seulement s'il y en a)
+    if (appareils.length) {
+      zoneAppareils.append(h('section', { class: 'carte al-carte al-appareils' },
+        h('h3', { class: 'al-sous-titre' }, 'Mes appareils'),
+        h('ul', { class: 'al-liste' }, ...appareils.map(ligneAppareil))));
+    }
+  }
+
+  function ligneAppareil(a) {
+    const ici = a.endpoint === endpointIci;
+    const mobile = /iPhone|iPad|Android/.test(a.appareil);
+    return h('li', { class: 'al-ligne' },
+      h('span', { class: 'al-ligne-icone', 'aria-hidden': 'true' }, mobile ? '📱' : '💻'),
+      h('span', { class: 'al-ligne-texte' },
+        h('span', { class: 'al-ligne-nom' },
+          a.appareil || 'Appareil',
+          ici ? h('span', { class: 'al-badge' }, ICI_MAJ) : null),
+        h('span', { class: 'al-ligne-detail' },
+          a.derniere_alerte ? `Dernière alerte ${quand(a.derniere_alerte)}` : `Activées ${quand(a.cree_le)}`)),
+      ici ? null : h('button', {
+        type: 'button', class: 'al-retirer', disabled: occupe, onclick: () => retirer(a),
+      }, 'Retirer'));
+  }
+
+  // ---------- Lecture ------------------------------------------
+  async function charger() {
+    const { data, error } = await supabase.from('abonnements_push')
+      .select('id, endpoint, appareil, derniere_alerte, cree_le')
+      .eq('user_id', moi)
+      .order('cree_le', { ascending: false });
+    if (error) throw error;
+    appareils = data || [];
+    let inscription = null;
+    if (alertesPossibles()) {
+      try { inscription = await inscriptionIci(); } catch (_) { inscription = null; }
+    }
+    endpointIci = inscription ? inscription.endpoint : null;
+    // L'appareil de cet écran en premier.
+    appareils.sort((a, b) => (b.endpoint === endpointIci) - (a.endpoint === endpointIci));
+  }
+
+  async function recharger() {
+    try {
+      await charger();
+    } catch (e) {
+      message(e.message, 'erreur');
+    }
+    dessiner();
+  }
+
+  // ---------- Actions ------------------------------------------
+  async function activer() {
+    if (occupe) return;
+    occupe = true;
+    dessiner();
+    try {
+      // L'autorisation doit être demandée tout de suite après l'appui.
+      const autorisation = await Notification.requestPermission();
+      if (autorisation !== 'granted') {
+        message(autorisation === 'denied' ? 'Alertes refusées.' : 'Il faut toucher « Autoriser ».', 'erreur');
+        return;
+      }
+      const reg = await programmeDeFond();
+      let inscription = await reg.pushManager.getSubscription();
+      if (inscription && !memeCle(inscription)) {
+        await inscription.unsubscribe();
+        inscription = null;
+      }
+      if (!inscription) {
+        inscription = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: deB64(VAPID_CLE_PUBLIQUE),
+        });
+      }
+      const { error } = await supabase.rpc('abonnement_push_enregistrer', {
+        p_endpoint: inscription.endpoint,
+        p_p256dh: versB64(inscription.getKey('p256dh')),
+        p_auth: versB64(inscription.getKey('auth')),
+        p_appareil: nomAppareil(),
+      });
+      if (error) throw error;
+      message('Alertes activées ✅', 'succes');
+    } catch (e) {
+      console.error('Alertes : activation impossible', e);
+      message(`Activation impossible : ${e.message}`, 'erreur');
+    } finally {
+      occupe = false;
+      await recharger();
+    }
+  }
+
+  async function tester() {
+    if (occupe || !endpointIci) return;
+    occupe = true;
+    dessiner();
+    try {
+      const { error } = await supabase.functions.invoke('alerte-test', { body: { endpoint: endpointIci } });
+      if (error) {
+        const { texte } = await texteErreurFonction(error);
+        message(texte, 'erreur');
+      } else {
+        message('Alerte envoyée ✅ Elle arrive dans quelques secondes.', 'succes');
+      }
+    } catch (e) {
+      message('Envoi impossible. Vérifie ta connexion internet.', 'erreur');
+    } finally {
+      occupe = false;
+      await recharger();
+    }
+  }
+
+  async function desactiver() {
+    if (occupe || !endpointIci) return;
+    if (!confirm(`Désactiver les alertes sur ${ICI} ?\n\n${ICI_MAJ} ne recevra plus aucune alerte. Tu pourras les réactiver à tout moment.`)) return;
+    occupe = true;
+    dessiner();
+    try {
+      const { error } = await supabase.from('abonnements_push').delete().eq('endpoint', endpointIci);
+      if (error) throw error;
+      const inscription = await inscriptionIci();
+      if (inscription) await inscription.unsubscribe();
+      message('Alertes désactivées', 'succes');
+    } catch (e) {
+      message(e.message, 'erreur');
+    } finally {
+      occupe = false;
+      await recharger();
+    }
+  }
+
+  async function retirer(appareil) {
+    if (occupe) return;
+    if (!confirm(`Retirer « ${appareil.appareil || 'Appareil'} » ?\n\nCet appareil ne recevra plus tes alertes. Pour les y remettre, il faudra les réactiver depuis cet appareil.`)) return;
+    occupe = true;
+    dessiner();
+    const { error } = await supabase.from('abonnements_push').delete().eq('id', appareil.id);
+    if (error) message(error.message, 'erreur');
+    else message('Appareil retiré', 'succes');
+    occupe = false;
+    await recharger();
+  }
+
+  // ---------- Premier affichage --------------------------------
+  zoneIci.append(h('p', { class: 'chargement al-chargement' }, 'Chargement…'));
+  try {
+    await charger();
+    dessiner();
+  } catch (e) {
+    vider(zoneIci);
+    zoneIci.append(h('p', { class: 'vide' }, 'Impossible de charger les alertes. Vérifie ta connexion.'));
+    message(e.message, 'erreur');
+  }
+
+  // Retour dans l'app (par exemple après un passage dans les
+  // Réglages de l'iPhone) : on relit l'état.
+  const auRetour = () => {
+    if (document.visibilityState !== 'visible' || occupe || !zoneIci.isConnected) return;
+    recharger();
+  };
+  document.addEventListener('visibilitychange', auRetour);
+
+  function nettoyer() {
+    document.removeEventListener('visibilitychange', auRetour);
+    window.removeEventListener('hashchange', nettoyer);
+    nettoyagePrecedent = null;
+  }
+  window.addEventListener('hashchange', nettoyer);
+  nettoyagePrecedent = nettoyer;
+}
