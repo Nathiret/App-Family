@@ -20,5 +20,6 @@ export const MODULES_ACTIFS = [
   'recettes',
   'taches',
   'calendrier',
+  'budget',
   'compte',
 ];

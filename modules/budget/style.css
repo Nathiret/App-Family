@@ -1,0 +1,754 @@
+/* =============================================================
+   STYLE DU MODULE « BUDGET »
+   =============================================================
+   Utilise les couleurs définies en haut de core/style.css (la
+   refonte graphique s'y appliquera toute seule). Les lignes
+   « glisser à gauche » ont leur style dans core/style.css.
+   ============================================================= */
+
+.budget-page,
+.budget-saisie,
+.budget-plafonds-page {
+  --budget-orange: #C4862C;   /* plafond bientôt atteint (80 %) */
+}
+
+a.bouton,
+.budget-bouton-lien { text-decoration: none; }
+
+/* Place pour le bouton rond « + » en bas de la liste */
+.budget-page { padding-bottom: 4.5rem; }
+
+/* ---------- Barre du mois : ‹ Décembre 2026 › ---------- */
+.budget-mois {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+.budget-fleche {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--greige-moyen);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.budget-fleche:active { background: var(--accent-doux); }
+/* Chevron dessiné en CSS (toujours bien centré) */
+.budget-fleche::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-left: 2.5px solid var(--texte);
+  border-bottom: 2.5px solid var(--texte);
+  border-radius: 1px;
+}
+.budget-fleche.precedente::before { transform: translate(-30%, -50%) rotate(45deg); }
+.budget-fleche.suivante::before { transform: translate(-70%, -50%) rotate(-135deg); }
+.budget-mois-centre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+  cursor: pointer;
+}
+.budget-mois-centre:disabled { cursor: default; }
+.budget-mois-centre:not(:disabled):active { background: var(--accent-doux); }
+.budget-mois-nom { font-weight: 600; font-size: 1.02rem; line-height: 1.25; }
+.budget-mois-sous { font-size: 0.8rem; color: var(--greige-fonce); line-height: 1.25; }
+.budget-mois-retour { color: var(--accent); font-weight: 600; }
+
+.budget-contenu { transition: opacity 0.15s; }
+.budget-contenu.charge { opacity: 0.45; pointer-events: none; }
+
+/* ---------- Carte Revenus · Dépenses · Reste ---------- */
+.budget-totaux { padding: 0.75rem 0.5rem; margin-bottom: 0.6rem; }
+.budget-totaux-grille {
+  display: grid;
+  grid-template-columns: repeat(var(--colonnes, 3), minmax(0, 1fr));
+}
+.budget-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 0 0.25rem;
+  border-left: 1px solid var(--greige);
+}
+.budget-total:first-child { border-left: none; }
+.budget-total-titre {
+  font-size: 0.78rem;
+  color: var(--greige-fonce);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.budget-total-valeur {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.budget-total.revenus .budget-total-valeur,
+.budget-total.reste.positif .budget-total-valeur { color: var(--succes); }
+.budget-total.reste.negatif .budget-total-valeur { color: var(--erreur); }
+.budget-totaux-titre {
+  margin: 0 0 0.45rem;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--greige-fonce);
+}
+.budget-total.total-enfants .budget-total-titre { font-weight: 600; }
+
+/* ---------- Puces (filtres, dates, enfants) ---------- */
+.budget-puces {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: 0 -1rem 0.6rem;
+  padding: 0 1rem 2px;
+  scroll-padding: 0 1rem;
+}
+.budget-puces:empty { display: none; }
+.budget-puces::-webkit-scrollbar { display: none; }
+.budget-puce {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--greige-moyen);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.budget-puce.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.budget-puce:active { transform: scale(0.97); }
+/* Petite croix dessinée en CSS dans la puce de catégorie */
+.budget-puce-croix {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin-right: -0.2rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+}
+.budget-puce-croix::before,
+.budget-puce-croix::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 1.6px;
+  border-radius: 1px;
+  background: #fff;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.budget-puce-croix::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+/* ---------- Barres par catégorie ---------- */
+.budget-categories { padding: 0.7rem 0.4rem 0.4rem; margin-bottom: 0.9rem; }
+.budget-carte-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.45rem 0.3rem;
+}
+.budget-carte-entete h3 { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--greige-fonce); }
+.budget-lien-plafonds {
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 0.2rem 0;
+  white-space: nowrap;
+}
+.budget-lien-plafonds::after { content: ' ›'; }
+.budget-lien-seul {
+  display: block;
+  margin: 0.2rem 0 0.9rem;
+  text-align: center;
+  font-size: 0.92rem;
+  text-decoration: none;
+  padding: 0.5rem;
+}
+.budget-cat-liste { list-style: none; margin: 0; padding: 0; }
+.budget-cat {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 50px;
+  padding: 0.35rem 0.45rem;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.budget-cat:active { background: var(--accent-doux); }
+.budget-cat.actif { background: var(--accent-doux); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.budget-cat-icone {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--fond);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.budget-cat-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.budget-cat-haut { display: flex; align-items: baseline; gap: 0.5rem; }
+.budget-cat-nom {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.budget-cat-montant {
+  flex: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.budget-jauge-ligne { display: flex; align-items: center; gap: 0.5rem; }
+.budget-jauge {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--greige);
+  overflow: hidden;
+}
+.budget-jauge-remplie {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--succes);
+  transition: width 0.25s ease;
+}
+.budget-jauge-ligne.alerte .budget-jauge-remplie { background: var(--budget-orange); }
+.budget-jauge-ligne.depasse .budget-jauge-remplie { background: var(--erreur); }
+/* Sans plafond : simple barre fine, part de la plus grosse catégorie */
+.budget-jauge-ligne.sans-plafond .budget-jauge { height: 4px; background: transparent; }
+.budget-jauge-ligne.sans-plafond .budget-jauge-remplie { background: var(--greige-moyen); }
+.budget-jauge-texte {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--greige-fonce);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.budget-jauge-ligne.alerte .budget-jauge-texte { color: var(--budget-orange); font-weight: 600; }
+.budget-jauge-ligne.depasse .budget-jauge-texte { color: var(--erreur); font-weight: 600; }
+
+/* ---------- Liste par jour ---------- */
+.budget-resume-filtre {
+  margin: 0 0 0.6rem 0.3rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.budget-jour { margin-bottom: 0.8rem; }
+.budget-jour-titre {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--greige-fonce);
+  margin: 0 0.8rem 0.25rem 0.3rem;
+}
+.budget-jour-titre > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-jour.aujourdhui .budget-jour-titre > span:first-child { color: var(--accent); }
+.budget-jour-total { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.budget-jour-total.revenu { color: var(--succes); }
+
+.budget-ligne .glisse-avant { min-height: 52px; gap: 0.65rem; }
+.budget-ligne-icone {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--fond);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.budget-ligne-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.budget-ligne-titre {
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.budget-ligne-details {
+  font-size: 0.78rem;
+  color: var(--greige-fonce);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.budget-ligne-montant {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.budget-ligne.revenu .budget-ligne-montant { color: var(--succes); }
+.budget-ligne .glisse-action { font-size: 0.8rem; line-height: 1.2; padding: 0 0.3rem; }
+
+/* ---------- Mois vide / filtre sans résultat ---------- */
+.budget-vide { text-align: center; padding: 1.4rem 1rem 1.1rem; }
+.budget-vide-titre { font-weight: 600; margin-bottom: 0.2rem; }
+.budget-vide .petit { margin: 0; }
+.budget-vide-filtre { padding: 2rem 1rem; }
+.budget-astuce { margin-top: 0.6rem; }
+
+/* ---------- Bouton rond « + » (en bas à droite) ---------- */
+.budget-plus {
+  position: fixed;
+  z-index: 8;
+  right: max(1rem, calc((100vw - 720px) / 2 + 1rem));
+  bottom: calc(1.1rem + var(--bas));
+  width: 58px;
+  height: 58px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 3px 10px rgba(59, 55, 49, 0.28), 0 1px 3px rgba(59, 55, 49, 0.2);
+  cursor: pointer;
+}
+.budget-plus:active { transform: scale(0.94); }
+/* Écran large (ordinateur) : posé juste à droite de la colonne */
+@media (min-width: 900px) {
+  .budget-plus { right: calc((100vw - 720px) / 2 - 58px - 0.5rem); }
+}
+/* « + » dessiné avec deux traits (toujours bien centré) */
+.budget-plus::before,
+.budget-plus::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 2.8px;
+  border-radius: 2px;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+.budget-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+
+/* =============================================================
+   SAISIE
+   ============================================================= */
+.budget-retour {
+  display: inline-block;
+  margin: -0.3rem 0 0.3rem;
+  padding: 0.3rem 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: none;
+  color: var(--greige-fonce);
+  cursor: pointer;
+}
+.budget-saisie-haut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
+.budget-saisie-titre {
+  min-width: 0;
+  font-size: 1.05rem;
+  margin: 0 0 0 0.2rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.budget-plafonds-page .budget-saisie-titre { margin-bottom: 0.4rem; }
+
+/* Dépense | Revenu */
+.budget-sens-choix {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--accent-doux);
+}
+.budget-sens {
+  min-height: 36px;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.budget-sens.actif {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+}
+
+/* Montant affiché en grand */
+.budget-montant-affiche {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  min-height: 84px;
+  padding: 0.9rem 0.5rem 0.7rem;
+  margin-bottom: 0.7rem;
+  border-radius: var(--rayon);
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  box-shadow: var(--ombre);
+  font-variant-numeric: tabular-nums;
+}
+.budget-montant-chiffres { font-size: 2.6rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+.budget-montant-euro { font-size: 1.6rem; font-weight: 600; color: var(--greige-fonce); }
+.budget-montant-affiche.vide .budget-montant-chiffres { color: var(--greige); }
+.budget-montant-affiche.revenu .budget-montant-chiffres { color: var(--succes); }
+.budget-montant-affiche.refus { animation: budget-secousse 0.3s; }
+@keyframes budget-secousse {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+/* Pavé numérique */
+.budget-pave {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.budget-touche {
+  position: relative;
+  height: 58px;
+  border: 1px solid var(--greige);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgba(59, 55, 49, 0.06);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.budget-touche:active { background: var(--accent-doux); transform: scale(0.97); }
+.budget-touche.virgule { font-weight: 700; }
+/* Touche « effacer » dessinée en CSS : flèche avec une croix */
+.budget-touche.effacer::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  background: var(--texte);
+  clip-path: polygon(30% 0, 100% 0, 100% 100%, 30% 100%, 0 50%);
+  border-radius: 3px;
+}
+.budget-touche.effacer::after {
+  content: '×';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-30%, -54%);
+  color: var(--surface);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Résumé du montant (2e temps) */
+.budget-montant-resume {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 64px;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.8rem;
+  border-radius: var(--rayon);
+  border: 1px solid var(--greige);
+  background: var(--surface);
+  box-shadow: var(--ombre);
+  color: var(--texte);
+  font: inherit;
+  cursor: pointer;
+}
+.budget-montant-resume:active { background: var(--accent-doux); }
+.budget-montant-resume-valeur {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.budget-montant-resume.revenu .budget-montant-resume-valeur { color: var(--succes); }
+.budget-montant-resume-modifier { font-size: 0.85rem; font-weight: 600; color: var(--accent); }
+.budget-info-echeance {
+  margin: -0.3rem 0 0.7rem 0.3rem;
+  font-size: 0.85rem;
+  color: var(--greige-fonce);
+}
+
+.budget-carte { padding: 0.8rem 0.9rem 0.85rem; }
+.budget-champs label {
+  margin: 0.65rem 0 0.25rem;
+  font-size: 0.8rem;
+}
+.budget-champs > label:first-child { margin-top: 0; }
+.budget-facultatif { color: var(--greige-moyen); }
+.budget-champs input[type="text"] { height: 42px; padding: 0 0.7rem; }
+
+/* Catégories en grosses puces : 4 par ligne */
+.budget-grille {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  border-radius: 12px;
+}
+.budget-grille.a-choisir { animation: budget-secousse 0.3s; box-shadow: 0 0 0 2px var(--erreur); }
+.budget-grille-choix {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.2rem;
+  min-height: 70px;
+  padding: 0.45rem 0.15rem 0.35rem;
+  border: 1px solid var(--greige);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--texte);
+  font: inherit;
+  cursor: pointer;
+}
+.budget-grille-choix:active { transform: scale(0.96); }
+.budget-grille-choix.actif {
+  background: var(--accent-doux);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.budget-grille-icone { font-size: 1.45rem; line-height: 1.15; }
+.budget-grille-nom {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.budget-grille-choix.actif .budget-grille-nom { font-weight: 600; }
+
+/* Date : 3 puces côte à côte */
+.budget-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.5fr;
+  gap: 0.4rem;
+}
+.budget-dates .budget-puce { padding: 0.25rem 0.4rem; }
+.budget-champs .budget-puce-date {
+  position: relative;
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--texte);
+  overflow: hidden;
+}
+.budget-champs .budget-puce-date.actif { color: #fff; }
+/* Le vrai champ date est invisible, posé sur la puce : un appui
+   ouvre le calendrier de l'iPhone. */
+.budget-champ-date {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  font-size: 17px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Payé par : boutons côte à côte */
+.budget-segments {
+  display: grid;
+  grid-template-columns: repeat(var(--colonnes, 3), auto);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--accent-doux);
+}
+.budget-segment {
+  min-height: 38px;
+  padding: 0 0.3rem;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.budget-segment.actif {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+}
+
+.budget-enfants { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+.budget-supprimer { min-height: 44px; margin: 0 0 0.6rem; }
+
+/* Barre Annuler / Ajouter collée en bas de l'écran */
+.budget-barre-bas {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.5rem;
+  margin: 0 -1rem calc(-2rem - var(--bas));
+  padding: 0.6rem 1rem calc(0.6rem + var(--bas));
+  background: rgba(244, 239, 232, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--greige);
+}
+.budget-barre-bas .bouton { min-height: 48px; }
+
+/* =============================================================
+   PLAFONDS
+   ============================================================= */
+.budget-plafonds-aide { margin: 0 0.2rem 0.8rem; }
+.budget-plafonds-carte { padding: 0.25rem 0.8rem; }
+.budget-plafonds { list-style: none; margin: 0; padding: 0; }
+.budget-plafond {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 56px;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--greige);
+}
+.budget-plafond:first-child { border-top: none; }
+.budget-plafond-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.budget-plafond-nom {
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.budget-plafond-deja { font-size: 0.78rem; color: var(--greige-fonce); line-height: 1.3; }
+.budget-plafond-saisie {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 112px;
+  margin: 0;
+  height: 42px;
+  border: 1px solid var(--greige-moyen);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+.budget-plafond-saisie:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.budget-plafond-champ {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 100%;
+  padding: 0 0.2rem 0 0.6rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.budget-plafond-champ:focus { outline: none; }
+.budget-plafond-champ::placeholder { color: var(--greige-moyen); }
+.budget-plafond-euro { padding: 0 0.65rem 0 0.15rem; color: var(--greige-fonce); font-size: 0.95rem; }
+/* Champ vide : « Aucun » seul, sans « € » */
+.budget-plafond-champ:placeholder-shown { padding-right: 0.75rem; }
+.budget-plafond-champ:placeholder-shown + .budget-plafond-euro { display: none; }
+
+/* « Voir les … autres catégories » */
+.budget-cat-plus {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 0.15rem;
+  border: none;
+  border-top: 1px solid var(--greige);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.budget-cat-plus:active { background: var(--accent-doux); }
