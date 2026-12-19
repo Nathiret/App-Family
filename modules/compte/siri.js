@@ -53,7 +53,7 @@ const RACCOURCIS = [
     id: 'agenda', modules: ['calendrier'], icone: '📅', nom: 'Ajoute à l’agenda',
     fonction: 'siri-famille', action: 'agenda', question: 'Quel événement ?',
     exemple: 'dentiste mardi à 14 h 30',
-    aide: 'sans heure, Siri la demande (ou dis « toute la journée ») ; pour vous deux, sauf « pour » + prénom.',
+    aide: 'sans jour ou sans heure, Siri les demande (ou dis « toute la journée ») ; pour vous deux, sauf « pour » + prénom.',
   },
   {
     id: 'programme', modules: ['taches', 'calendrier'], icone: '☀️', nom: 'Programme du jour',
@@ -62,9 +62,9 @@ const RACCOURCIS = [
   },
 ];
 
-// Début de la question de la fonction serveur quand l'heure manque
-// (le raccourci de l'agenda teste ce texte).
-const QUESTION_HEURE = 'À quelle heure';
+// Quand il manque le jour ou l'heure, la fonction serveur répond par
+// une question qui se termine par ce signe (le raccourci le teste).
+const FIN_QUESTION = '?';
 
 const adresse = (fonction) => `${SUPABASE_URL}/functions/v1/${fonction}`;
 const COLONNES = 'id, nom, code, actif, derniere_utilisation, cree_le';
@@ -264,14 +264,13 @@ export async function afficherSiri(zone, contexte) {
         h('li', {}, '« Demander une entrée », question : ', h('strong', {}, r.question)),
         h('li', {}, '« Définir la variable » : nom ', h('strong', {}, 'Événement'), ', valeur « Entrée indiquée ».'),
         ...etapesUrl(r.fonction, [code, ...action(), ['texte', 'la variable « Événement »']]),
-        h('li', {}, '« Si » : « Contenu de l’URL » ', h('strong', {}, 'contient'), ' ', h('strong', {}, QUESTION_HEURE),
-          ' (l’iPhone ajoute « Sinon » et « Fin si »).'),
-        h('li', {}, 'Entre « Si » et « Sinon » : « Demander une entrée », question : ',
-          h('strong', {}, 'À quelle heure ? Ou toute la journée ?')),
+        h('li', {}, '« Si » : « Contenu de l’URL » (Type : Texte) ', h('strong', {}, 'se termine par'), ' ', h('strong', {}, `« ${FIN_QUESTION} »`),
+          ' (l’iPhone ajoute « Sinon » et « Terminer si »).'),
+        h('li', {}, 'Entre « Si » et « Sinon » : « Demander une entrée », question : la variable « Contenu de l’URL » (la question du serveur).'),
         ...etapesUrl(r.fonction, [code, ...action(), ['texte', 'la variable « Événement »'],
-          ['heure', '« Entrée indiquée » (la réponse à « À quelle heure »)']], true),
+          ['heure', '« Entrée indiquée » (la réponse à la question)']], true),
         h('li', {}, 'Toujours avant « Sinon » : « Afficher le contenu » avec ce dernier « Contenu de l’URL ».'),
-        h('li', {}, 'Entre « Sinon » et « Fin si » : « Afficher le contenu » avec le premier « Contenu de l’URL ».'),
+        h('li', {}, 'Entre « Sinon » et « Terminer si » : « Afficher le contenu » avec le premier « Contenu de l’URL ».'),
       ];
     } else {
       etapes = [

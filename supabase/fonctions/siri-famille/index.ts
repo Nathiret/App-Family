@@ -14,10 +14,11 @@
 //  La réponse est un simple texte, que le raccourci affiche et que
 //  Siri lit à voix haute.
 //
-//  Agenda sans heure : la fonction répond par une QUESTION qui
-//  commence par « À quelle heure » (rien n'est encore ajouté). Le
-//  raccourci la pose, puis renvoie la même phrase avec la réponse
-//  dans « heure ».
+//  Agenda sans jour ou sans heure : la fonction répond par une
+//  QUESTION qui se termine par « ? » (« Quel jour ? », « Quel jour et
+//  à quelle heure ? », « À quelle heure ? Ou toute la journée ? ») ;
+//  rien n'est encore ajouté. Le raccourci la pose, puis renvoie la
+//  même phrase avec la réponse dans « heure ».
 //
 //  « Verify JWT » DÉSACTIVÉ dans Supabase : le raccourci n'a pas de
 //  compte. C'est le CODE SECRET du téléphone (Mon compte › 🎙️ Siri)
@@ -497,6 +498,42 @@ export function comprendreEvenement(texte: string, ctx: Contexte): EvenementComp
   };
 }
 
+/**
+ * Complète l'événement avec la réponse à la question (« mardi », « 14 h »,
+ * « samedi toute la journée »…). Renvoie 'ok', ou ce qui manque encore :
+ * 'jour', 'heure' ou 'passee' (date déjà passée).
+ */
+export function completerEvenement(ev: EvenementCompris, texte: string, reponse: string, ctx: Contexte): 'ok' | 'jour' | 'heure' | 'passee' {
+  const besoinJour = !ev.date;
+  const besoinHeure = !ev.journee && !ev.heure_debut;
+  const auj = lireIso(ctx.aujourdhui);
+  const partieTexte = PARTIE_DU_JOUR.exec(preparer(texte, ctx))?.[1] ?? null;
+  let t = preparer(reponse, ctx);
+
+  // Seulement l'heure à trouver : « 14 », « 14 30 », « midi »… acceptés.
+  if (!besoinJour) {
+    const h = lireReponseHeure(t, PARTIE_DU_JOUR.exec(t)?.[1] ?? partieTexte);
+    if (!h) return 'heure';
+    ev.journee = h.journee;
+    ev.heure_debut = h.journee ? null : hh(h.debut);
+    ev.heure_fin = h.journee ? null : hh(h.fin);
+    return 'ok';
+  }
+
+  // Le jour (et peut-être l'heure) à trouver dans la réponse.
+  const partie = PARTIE_DU_JOUR.exec(t)?.[1] ?? partieTexte;
+  const h = trouverHeures(t, partie); t = h.texte;
+  const d = trouverDate(t, auj); t = d.texte;
+  const reste = t.replace(/[\s,.;:!?…-]+/g, ' ').replace(/(?<![\p{L}])(?:à|a|le|la|vers|et|ce|cette|pour|matin|midi|après-midi|aprem|soir)(?![\p{L}])/giu, '').trim();
+  if (!d.date.jour || reste) return 'jour';
+  if (d.date.passee) return 'passee';
+  ev.date = texteIso(d.date.jour);
+  if (h.heures.journee) { ev.journee = true; ev.heure_debut = null; ev.heure_fin = null; }
+  else if (h.heures.debut) { ev.journee = false; ev.heure_debut = hh(h.heures.debut); ev.heure_fin = hh(h.heures.fin); }
+  if (besoinHeure && !ev.journee && !ev.heure_debut) return 'heure';
+  return 'ok';
+}
+
 // ---------- Phrases dites par Siri ---------------------------------------
 function enMinuscule(t: string): string {
   const premierMot = t.split(' ')[0];
@@ -531,9 +568,13 @@ const PHRASES = {
   tropLong: 'C’est trop long d’un coup. Rien n’a été ajouté.',
   tacheVide: 'Je n’ai pas compris la tâche. Rien n’a été ajouté. Réessaie, par exemple : appeler le garage demain.',
   agendaVide: 'Je n’ai pas compris l’événement. Rien n’a été ajouté. Réessaie, par exemple : dentiste mardi à 14 h 30.',
-  agendaSansJour: 'Je n’ai pas compris le jour. Rien n’a été ajouté. Réessaie, par exemple : dentiste mardi à 14 h 30.',
+  // Questions quand il manque le jour et / ou l'heure. Elles se
+  // terminent TOUJOURS par « ? » : c'est ce que teste le raccourci.
+  questionJour: 'Quel jour ?',
+  questionJourHeure: 'Quel jour et à quelle heure ?',
+  questionHeure: 'À quelle heure ? Ou toute la journée ?',
+  jourIncompris: 'Je n’ai pas compris le jour. Rien n’a été ajouté. Réessaie, par exemple : dentiste mardi à 14 h 30.',
   datePassee: 'Cette date est déjà passée. Rien n’a été ajouté.',
-  question: 'À quelle heure ? Tu peux aussi dire : toute la journée.',
   heureIncomprise: 'Je n’ai pas compris l’heure. Rien n’a été ajouté. Réessaie, par exemple : dentiste mardi à 14 h 30.',
   invalide: 'Je n’ai pas pu l’ajouter. Rien n’a été ajouté.',
   action: 'Ce raccourci est mal réglé : l’action est inconnue.',
@@ -679,19 +720,22 @@ Deno.serve(async (demande) => {
   }
 
   // 4b) Ajouter à l'agenda
+  // « heure » = la réponse à la question du raccourci (jour et / ou heure).
   const ev = comprendreEvenement(texte, ctx);
   if (!ev) return repondre(demande, 400, PHRASES.agendaVide);
-  if (!ev.date) return repondre(demande, 400, PHRASES.agendaSansJour);
   if (ev.passee) return repondre(demande, 400, PHRASES.datePassee);
-  if (!ev.journee && !ev.heure_debut) {
-    // Pas d'heure dans la phrase : on la demande (rien n'est ajouté).
-    if (!heure.trim()) return repondre(demande, 200, PHRASES.question);
-    const partie = PARTIE_DU_JOUR.exec(preparer(texte, ctx))?.[1] ?? null;
-    const h = lireReponseHeure(heure, partie);
-    if (!h) return repondre(demande, 400, PHRASES.heureIncomprise);
-    ev.journee = h.journee;
-    ev.heure_debut = h.journee ? null : hh(h.debut);
-    ev.heure_fin = h.journee ? null : hh(h.fin);
+  const manque = { jour: !ev.date, heure: !ev.journee && !ev.heure_debut };
+  if (manque.jour || manque.heure) {
+    // Il manque quelque chose : on le demande (rien n'est ajouté).
+    if (!heure.trim()) {
+      return repondre(demande, 200, manque.jour && manque.heure ? PHRASES.questionJourHeure
+        : manque.jour ? PHRASES.questionJour : PHRASES.questionHeure);
+    }
+    const resultat = completerEvenement(ev, texte, heure, ctx);
+    if (resultat !== 'ok') {
+      return repondre(demande, 400, resultat === 'passee' ? PHRASES.datePassee
+        : resultat === 'jour' ? PHRASES.jourIncompris : PHRASES.heureIncomprise);
+    }
   }
   const r = await base('siri_ajouter_evenement', {
     p_code: code,
