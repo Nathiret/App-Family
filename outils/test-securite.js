@@ -27,6 +27,9 @@ const TABLES = [
   'alertes_envoyees',
   'alertes_confiees',
   'codes_siri',
+  'charges_recurrentes',
+  'depenses',
+  'plafonds_budget',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
@@ -129,6 +132,8 @@ const FONCTIONS_SERVEUR = [
   // Réservée aux personnes connectées (inscription d'un téléphone).
   { nom: 'abonnement_push_enregistrer', libelle: 'refusée aux visiteurs',
     parametres: { p_endpoint: 'https://web.push.apple.com/test', p_p256dh: 'x', p_auth: 'x', p_appareil: 'test' } },
+  // Réservée aux personnes connectées (échéances automatiques du budget).
+  { nom: 'budget_mettre_a_jour', libelle: 'refusée aux visiteurs', parametres: {} },
 ];
 
 async function testerFonctionServeur({ nom, parametres, libelle = 'réservée au serveur' }) {
