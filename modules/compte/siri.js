@@ -196,12 +196,12 @@ export async function afficherSiri(zone, contexte) {
             type: 'button', class: 'bouton siri-petit-bouton',
             onclick: (ev) => copier(ADRESSE_FONCTION, 'Adresse copiée ✅', ev.currentTarget),
           }, 'Copier l’adresse')),
-        h('li', {}, 'Dans cette action : Méthode ', h('strong', {}, 'POST'), ', Corps de la requête ', h('strong', {}, 'JSON'), '.'),
-        h('li', {}, 'Ajoute un champ « Texte » : clé ', h('strong', {}, 'code'), ', valeur : ton code (« Copier le code » ci‑dessus).'),
-        h('li', {}, 'Ajoute un 2ᵉ champ « Texte » : clé ', h('strong', {}, 'texte'), ', valeur : la variable « Entrée fournie ».'),
-        h('li', {}, 'Ajoute l’action « Afficher le résultat ».'),
+        h('li', {}, 'Touche la petite flèche de cette action, puis : Méthode ', h('strong', {}, 'POST'), ', Corps de la requête ', h('strong', {}, 'JSON'), '.'),
+        h('li', {}, '« Ajouter nouveau champ » › Texte : clé ', h('strong', {}, 'code'), ', valeur : ton code (« Copier le code » ci‑dessus).'),
+        h('li', {}, 'Encore « Ajouter nouveau champ » › Texte : clé ', h('strong', {}, 'texte'), ', valeur : la variable « Entrée indiquée » (barre au-dessus du clavier).'),
+        h('li', {}, 'Ajoute l’action « Afficher le contenu » : elle doit contenir « Contenu de l’URL ».'),
         h('li', {}, 'Nomme le raccourci ', h('strong', {}, NOM_RACCOURCI), '.'),
-        h('li', {}, `Essaie : « Dis Siri, ${NOM_RACCOURCI.toLowerCase()} ».`)),
+        h('li', {}, `Essaie : « Dis Siri, ${NOM_RACCOURCI.toLowerCase()} ». La première fois, choisis « Toujours autoriser ».`)),
       h('p', { class: 'petit siri-aide-note' },
         'Nouveau téléphone ? Supprime l’ancien code ici et crée-en un nouveau pour lui.'));
     details.addEventListener('toggle', () => { aideOuverte = details.open; });
