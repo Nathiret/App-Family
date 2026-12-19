@@ -598,7 +598,8 @@ a.bouton,
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.budget-grille-choix.actif .budget-grille-nom { font-weight: 600; }
+/* Pas de gras : « Assurances » se couperait dans sa case */
+.budget-grille-choix.actif .budget-grille-nom { color: var(--texte); }
 
 /* Date : 3 puces côte à côte */
 .budget-dates {
@@ -752,3 +753,218 @@ a.bouton,
   cursor: pointer;
 }
 .budget-cat-plus:active { background: var(--accent-doux); }
+
+/* =============================================================
+   ONGLETS « Mois | Récurrents »
+   ============================================================= */
+.budget-onglets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 0.7rem;
+  border-radius: 12px;
+  background: var(--accent-doux);
+}
+.budget-onglet {
+  min-height: 38px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.budget-onglet.actif {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+}
+
+/* =============================================================
+   RÉCURRENTS : liste
+   ============================================================= */
+.budget-rec-nombre {
+  flex: none;
+  min-width: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--greige);
+  color: var(--texte);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.budget-rec .glisse-avant { min-height: 56px; }
+/* Montant + prochaine échéance, alignés à droite */
+.budget-rec-droite {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.budget-rec-quand {
+  font-size: 0.75rem;
+  color: var(--greige-fonce);
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.budget-rec.termine .budget-ligne-icone,
+.budget-rec.termine .budget-ligne-texte,
+.budget-rec.termine .budget-ligne-montant { opacity: 0.55; }
+.budget-rec.termine.revenu .budget-ligne-montant { color: var(--texte); }
+
+/* « Terminés » repliés */
+.budget-termines { margin: 0.2rem 0 0.8rem; }
+.budget-termines > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--greige-fonce);
+  list-style: none;
+  cursor: pointer;
+}
+.budget-termines > summary::-webkit-details-marker { display: none; }
+/* Petit chevron dessiné en CSS */
+.budget-termines > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 0.15rem 0 0.1rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.budget-termines[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+
+.budget-vide-bouton { margin-top: 0.8rem; min-height: 46px; }
+
+/* =============================================================
+   RÉCURRENTS : formulaire
+   ============================================================= */
+/* Titre et montant côte à côte */
+.budget-rec-haut {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.4rem;
+  gap: 0.5rem;
+  align-items: end;
+}
+.budget-rec-haut label { margin-top: 0; }
+.budget-champs .budget-rec-haut input[type="text"] { width: 100%; }
+.budget-champs .budget-rec-montant {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  margin: 0;
+  border: 1px solid var(--greige-moyen);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  cursor: text;
+}
+.budget-rec-montant:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.budget-champs .budget-rec-champ-montant {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 100%;
+  padding: 0 0.2rem 0 0.6rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.budget-rec-champ-montant:focus { outline: none; }
+.budget-rec-champ-montant::placeholder { color: var(--greige-moyen); font-weight: 400; }
+.budget-rec-montant.a-choisir,
+.budget-champs input.a-choisir {
+  animation: budget-secousse 0.3s;
+  box-shadow: 0 0 0 2px var(--erreur);
+}
+
+/* Fréquences : puces sur plusieurs lignes */
+.budget-frequences { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+/* Première échéance : une puce date pleine largeur */
+.budget-champs .budget-rec-date { display: flex; width: 100%; min-height: 40px; }
+.budget-rec-phrase {
+  margin: 0.4rem 0.1rem 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--greige-fonce);
+}
+.budget-avertissement {
+  margin-top: 0.55rem;
+  padding: 0.55rem 0.7rem 0.6rem;
+  border-radius: 12px;
+  background: #F6EBD9;
+  border: 1px solid #E5CFA8;
+}
+.budget-avertissement p { margin: 0 0 0.45rem; font-size: 0.85rem; line-height: 1.4; }
+.budget-avertissement p:last-child { margin-bottom: 0; }
+
+/* Fin : Sans fin · Jusqu'au… */
+.budget-rec-fin {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 0.4rem;
+}
+
+/* Prélèvement automatique : nom + interrupteur */
+.budget-auto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 34px;
+}
+.budget-champs .budget-auto-nom {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--texte);
+}
+.budget-auto-aide {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--greige-fonce);
+}
+.budget-interrupteur {
+  flex: none;
+  position: relative;
+  width: 51px;
+  height: 31px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--greige-moyen);
+  cursor: pointer;
+  transition: background 0.18s;
+}
+.budget-interrupteur::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.3);
+  transition: transform 0.18s;
+}
+.budget-interrupteur.actif { background: var(--accent); }
+.budget-interrupteur.actif::after { transform: translateX(20px); }

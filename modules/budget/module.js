@@ -9,17 +9,22 @@
 //  - Filtre « 👶 Enfants » : total par enfant
 //  - Liste par jour : toucher = modifier ; glisser à gauche =
 //    Modifier / Supprimer
+//  - Récurrents (loyer, assurances, abonnements, salaire…) :
+//    fréquence, première échéance, fin facultative, prélèvement
+//    automatique ; « Terminés » repliés en bas
 //  - Mise à jour en direct sur les deux téléphones
 //
 //  Écrans, selon l'adresse :
-//    #/budget            le mois
-//    #/budget/nouvelle   ajouter une dépense ou un revenu
-//    #/budget/<id>       modifier une dépense ou un revenu
-//    #/budget/plafonds   régler les plafonds par catégorie
+//    #/budget                       le mois (onglet « Mois »)
+//    #/budget/nouvelle              ajouter une dépense ou un revenu
+//    #/budget/<id>                  modifier une dépense ou un revenu
+//    #/budget/plafonds              régler les plafonds par catégorie
+//    #/budget/recurrents            les récurrents (onglet « Récurrents »)
+//    #/budget/recurrents/nouveau    ajouter un récurrent
+//    #/budget/recurrents/<id>       modifier un récurrent
 //
-//  Base de données : tables « depenses » et « plafonds_budget »
-//  (script supabase/06-budget.sql). Les récurrents (loyer,
-//  abonnements, salaire…) arrivent à l'étape 6.3.
+//  Base de données : tables « depenses », « plafonds_budget » et
+//  « charges_recurrentes » (script supabase/06-budget.sql).
 //
 //  Les textes affichés sont écrits directement ici : pour en
 //  changer un, cherche la phrase dans ce fichier et modifie-la.
@@ -83,8 +88,21 @@ const MONTANT_MAX_CENTIMES = 99999999;   // 999 999,99 €
 
 const NOTE_MAX = 500;
 
+// Récurrents : fréquences proposées (nombre de mois entre deux
+// échéances). La base n'accepte que 1, 2, 3, 6 et 12.
+const FREQUENCES = [
+  { mois: 1, nom: 'Chaque mois' },
+  { mois: 2, nom: 'Tous les 2 mois' },
+  { mois: 3, nom: 'Chaque trimestre' },
+  { mois: 6, nom: 'Chaque semestre' },
+  { mois: 12, nom: 'Chaque année' },
+];
+const TITRE_MAX = 80;
+
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
   'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.',
+  'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 
 // -------------------------------------------------------------
@@ -163,6 +181,83 @@ function titreJour(texte) {
   if (texte === ajouterJours(auj, -1)) return `Hier · ${long}`;
   if (texte === ajouterJours(auj, 1)) return `Demain · ${long}`;
   return majuscule(long);
+}
+/** « 5 janv. » (avec l'année si ce n'est pas cette année). */
+function jourMois(texte) {
+  const d = lireDate(texte);
+  const annee = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+  return `${d.getDate() === 1 ? '1er' : d.getDate()}\u00a0${MOIS_COURTS[d.getMonth()]}${annee}`;
+}
+/** « Lun. 5 janvier » (avec l'année si ce n'est pas cette année). */
+function dateMoyenne(texte) {
+  const d = lireDate(texte);
+  const options = { weekday: 'short', day: 'numeric', month: 'long' };
+  if (d.getFullYear() !== new Date().getFullYear()) options.year = 'numeric';
+  return majuscule(d.toLocaleDateString('fr-BE', options));
+}
+
+
+// -------------------------------------------------------------
+//  Échéances des récurrents
+//  Même calcul que la base (prive.budget_echeance) : n-ième
+//  échéance = première échéance + n × (nombre de mois), toujours
+//  depuis la première. Un récurrent du 31 tombe le 28 (ou 29)
+//  février, puis revient au 31 mars.
+// -------------------------------------------------------------
+function echeanceN(debut, frequence, n) {
+  const [a, m, j] = debut.split('-').map(Number);
+  const total = (m - 1) + frequence * n;
+  const annee = a + Math.floor(total / 12);
+  const mois = total % 12;
+  const joursDuMois = new Date(annee, mois + 1, 0).getDate();
+  return `${annee}-${deux(mois + 1)}-${deux(Math.min(j, joursDuMois))}`;
+}
+/** Première échéance à partir de « depuis » (ce jour compris) ; null si le récurrent est fini. */
+function prochaineEcheance(c, depuis) {
+  let n = Math.max(0, Math.floor(ecartMois(moisDe(c.debut), moisDe(depuis)) / c.frequence_mois) - 1);
+  let e = echeanceN(c.debut, c.frequence_mois, n);
+  while (e < depuis) e = echeanceN(c.debut, c.frequence_mois, ++n);
+  return !c.fin || e <= c.fin ? e : null;
+}
+/** Dernière échéance jusqu'à « jusqua » (ce jour compris) ; null s'il n'y en a pas encore. */
+function derniereEcheance(c, jusqua) {
+  const limite = c.fin && c.fin < jusqua ? c.fin : jusqua;
+  if (c.debut > limite) return null;
+  let n = Math.floor(ecartMois(moisDe(c.debut), moisDe(limite)) / c.frequence_mois) + 1;
+  let e = echeanceN(c.debut, c.frequence_mois, n);
+  while (e > limite) e = echeanceN(c.debut, c.frequence_mois, --n);
+  return e;
+}
+/** Toutes les échéances entre deux dates (comprises). */
+function echeancesEntre(c, de, a) {
+  const liste = [];
+  let e = prochaineEcheance(c, de);
+  while (e && e <= a) {
+    liste.push(e);
+    e = prochaineEcheance(c, ajouterJours(e, 1));
+  }
+  return liste;
+}
+/**
+ * Rythme d'un récurrent : « Chaque mois le 5 », « Chaque année le
+ * 15 mars »… ; en version longue, les mois des trimestres et le
+ * cas des fins de mois sont précisés.
+ */
+function texteRythme(frequence, debut, long = false) {
+  const d = lireDate(debut);
+  const jour = d.getDate();
+  const j = jour === 1 ? '1er' : String(jour);
+  if (frequence === 12) return `Chaque année le ${j}\u00a0${MOIS[d.getMonth()]}`;
+  const f = FREQUENCES.find((x) => x.mois === frequence);
+  let texte = `${f ? f.nom : `Tous les ${frequence} mois`} le ${j}`;
+  if (!long) return texte;
+  if (frequence > 1) {
+    const mois = [];
+    for (let i = 0; i < 12 / frequence; i++) mois.push((d.getMonth() + i * frequence) % 12);
+    texte += ` (${mois.sort((a, b) => a - b).map((m) => MOIS_COURTS[m]).join(', ')})`;
+  }
+  if (jour >= 29) texte += ', ou le dernier jour du mois s’il est plus court';
+  return texte;
 }
 
 
@@ -258,7 +353,11 @@ const etat = {
   toutesCategories: false, // toutes les catégories dépliées ?
   defilement: 0,          // position de défilement du mois
   brouillon: null,        // pré-remplissage de la saisie
+  charges: [],            // récurrents (table charges_recurrentes)
+  chargesChargees: false, // les récurrents sont-ils en mémoire ?
+  defilementRecurrents: 0, // position de défilement des récurrents
 };
+const COLONNES_CHARGES = 'id, sens, titre, montant, categorie, paye_par, enfants_ids, frequence_mois, debut, fin, automatique, rappel, note, cree_le';
 let nettoyagePrecedent = null;
 
 /** Crée les échéances des prélèvements automatiques arrivées (base). */
@@ -283,6 +382,16 @@ async function chargerMois(supabase, mois) {
   if (mois !== etat.mois) return;   // un autre mois a été demandé entre-temps
   etat.lignes = data.sort(trierLignes);
   etat.moisCharge = mois;
+}
+
+async function chargerCharges(supabase) {
+  const { data, error } = await supabase.from('charges_recurrentes').select(COLONNES_CHARGES);
+  if (error) throw error;
+  etat.charges = data;
+  etat.chargesChargees = true;
+}
+function memoriserCharge(charge) {
+  etat.charges = [...etat.charges.filter((c) => c.id !== charge.id), charge];
 }
 
 async function chargerPlafonds(supabase) {
@@ -369,13 +478,32 @@ export default {
   async afficher(zone, contexte) {
     chargerStyle();
     if (nettoyagePrecedent) nettoyagePrecedent();
-    const [, premier] = location.hash.replace(/^#\/?/, '').split('/');
+    const [, premier, second] = location.hash.replace(/^#\/?/, '').split('/');
+    if (premier === 'recurrents') {
+      if (second === 'nouveau') return afficherFormRecurrent(zone, contexte, null);
+      if (second) return afficherFormRecurrent(zone, contexte, second);
+      return afficherRecurrents(zone, contexte);
+    }
     if (premier === 'nouvelle') return afficherSaisie(zone, contexte, null);
     if (premier === 'plafonds') return afficherPlafonds(zone, contexte);
     if (premier) return afficherSaisie(zone, contexte, premier);
     return afficherMois(zone, contexte);
   },
 };
+
+
+/** Onglets « Mois | Récurrents » en haut du budget. */
+function onglets(actif) {
+  const onglet = (id, texte, chemin) => h('button', {
+    type: 'button',
+    class: `budget-onglet${actif === id ? ' actif' : ''}`,
+    'aria-pressed': actif === id ? 'true' : 'false',
+    onclick: () => { if (actif !== id) aller(chemin, true); },
+  }, texte);
+  return h('div', { class: 'budget-onglets', role: 'group', 'aria-label': 'Affichage' },
+    onglet('mois', 'Mois', 'budget'),
+    onglet('recurrents', 'Récurrents', 'budget/recurrents'));
+}
 
 
 // =============================================================
@@ -418,7 +546,7 @@ async function afficherMois(zone, contexte) {
     onclick: () => ouvrirNouvelle(),
   });
 
-  zone.append(h('div', { class: 'budget-page' }, barre, contenu, boutonPlus));
+  zone.append(h('div', { class: 'budget-page' }, onglets('mois'), barre, contenu, boutonPlus));
 
   function dessinerBarre() {
     texteNom.textContent = nomMois(etat.mois);
@@ -1411,4 +1539,694 @@ async function afficherPlafonds(zone, contexte) {
     remettre();
     message(`${c.icone} ${c.nom} : ${eurosCourt(v)} par mois ✅`, 'succes');
   }
+}
+
+
+// =============================================================
+//  ÉCRAN 4 — LES RÉCURRENTS (onglet « Récurrents »)
+// =============================================================
+//  Dépenses puis revenus qui reviennent, la prochaine échéance
+//  d'abord ; ceux qui sont finis sont rangés dans « Terminés »
+//  (replié). Toucher = modifier ; glisser à gauche = Modifier /
+//  Supprimer.
+// =============================================================
+async function afficherRecurrents(zone, contexte) {
+  const { supabase, message } = contexte;
+  const moi = contexte.utilisateur.id;
+
+  const zoneTotaux = h('div', {});
+  const zoneListe = h('div', { class: 'budget-rec-liste' });
+  const zoneBas = h('div', {});
+  const contenu = h('div', { class: 'budget-contenu' }, zoneTotaux, zoneListe, zoneBas);
+  const boutonPlus = h('button', {
+    type: 'button', class: 'budget-plus', 'aria-label': 'Ajouter un récurrent',
+    onclick: () => ouvrir('nouveau'),
+  });
+  zone.append(h('div', { class: 'budget-page' }, onglets('recurrents'), contenu, boutonPlus));
+
+  let termineOuvert = false;
+
+  function dessiner() {
+    if (!zoneListe.isConnected) return;
+    fermerLigneOuverte();
+    vider(zoneTotaux);
+    vider(zoneListe);
+    vider(zoneBas);
+    const auj = aujourdhui();
+    const prochaine = new Map(etat.charges.map((c) => [c.id, prochaineEcheance(c, auj)]));
+    const actifs = etat.charges.filter((c) => prochaine.get(c.id));
+    const termines = etat.charges.filter((c) => !prochaine.get(c.id));
+
+    if (!etat.charges.length) {
+      zoneListe.append(
+        h('div', { class: 'carte budget-vide' },
+          h('p', { class: 'budget-vide-titre' }, 'Aucun récurrent pour l’instant'),
+          h('p', { class: 'petit' }, 'Ajoute ici ce qui revient : prêt ou loyer, charges, assurances, abonnements, crèche, salaire, allocations…'),
+          h('button', { type: 'button', class: 'bouton principal budget-vide-bouton', onclick: () => ouvrir('nouveau') },
+            'Ajouter un récurrent'))
+      );
+      return;
+    }
+
+    // ---------- Moyenne par mois -----------------------------
+    // Une assurance annuelle de 600 € compte pour 50 € par mois.
+    const parMois = (sens) => actifs
+      .filter((c) => c.sens === sens)
+      .reduce((t, c) => t + enCentimes(c.montant) / c.frequence_mois, 0);
+    const charges = Math.round(parMois('depense'));
+    const revenus = Math.round(parMois('revenu'));
+    const reste = revenus - charges;
+    const bloc = (titre, valeur, classe) =>
+      h('div', { class: `budget-total ${classe}` },
+        h('span', { class: 'budget-total-titre' }, titre),
+        h('span', { class: 'budget-total-valeur' }, valeur));
+    if (actifs.length) {
+      zoneTotaux.append(
+        h('section', { class: 'carte budget-totaux' },
+          h('p', { class: 'budget-totaux-titre' }, 'En moyenne par mois'),
+          h('div', { class: 'budget-totaux-grille' },
+            bloc('Revenus fixes', euros(revenus), 'revenus'),
+            bloc('Charges fixes', euros(charges), 'depenses'),
+            bloc('Reste', euros(reste), reste < 0 ? 'reste negatif' : 'reste positif')))
+      );
+    }
+
+    // ---------- Dépenses, puis revenus ------------------------
+    const parDate = (a, b) => prochaine.get(a.id).localeCompare(prochaine.get(b.id))
+      || a.titre.localeCompare(b.titre, 'fr');
+    for (const [sens, nom] of [['depense', 'Dépenses'], ['revenu', 'Revenus']]) {
+      const liste = actifs.filter((c) => c.sens === sens).sort(parDate);
+      if (!liste.length) continue;
+      zoneListe.append(
+        h('section', { class: 'budget-jour' },
+          h('h3', { class: 'budget-jour-titre' },
+            h('span', {}, nom),
+            h('span', { class: 'budget-rec-nombre' }, String(liste.length))),
+          h('ul', { class: 'glisse-liste' }, liste.map((c) => ligne(c, prochaine.get(c.id)))))
+      );
+    }
+
+    // ---------- Terminés (repliés) ----------------------------
+    if (termines.length) {
+      const derniere = new Map(termines.map((c) => [c.id, derniereEcheance(c, auj) || c.debut]));
+      termines.sort((a, b) => derniere.get(b.id).localeCompare(derniere.get(a.id)));
+      const repli = h('details', { class: 'budget-termines' },
+        h('summary', {}, 'Terminés', h('span', { class: 'budget-rec-nombre' }, String(termines.length))),
+        h('ul', { class: 'glisse-liste' }, termines.map((c) => ligne(c, null, derniere.get(c.id)))));
+      repli.open = termineOuvert;
+      repli.addEventListener('toggle', () => { termineOuvert = repli.open; });
+      zoneListe.append(repli);
+    }
+
+    zoneBas.append(h('p', { class: 'petit centre budget-astuce' },
+      'Astuce : fais glisser un récurrent vers la gauche pour le modifier ou le supprimer.'));
+  }
+
+  function ligne(c, prochaine, derniere = null) {
+    const cat = categorie(c.categorie);
+    const revenu = c.sens === 'revenu';
+    const details = [texteRythme(c.frequence_mois, c.debut)];
+    if (c.automatique) details.push('auto');
+    if (c.paye_par) details.push(nomPayeur(c.paye_par, moi));
+    const enfants = (c.enfants_ids || []).map(prenomEnfant).filter(Boolean);
+    if (enfants.length) details.push(`👶 ${listeNoms(enfants)}`);
+    // Dates courtes : « 21 déc. » (l'année seulement si c'est dans
+    // plus de 11 mois ou déjà passé).
+    const auj = aujourdhui();
+    const court = (texte) => (texte > ajouterJours(auj, 330) || texte < auj ? jourMois(texte) : jourMois(texte).replace(/ \d{4}$/, ''));
+    if (prochaine && c.fin) details.push(`jusqu’au ${court(c.fin)}`);
+
+    const montant = euros(enCentimes(c.montant), revenu ? '+' : '');
+    let quand;
+    if (!prochaine) quand = derniere ? `fini le ${court(derniere)}` : 'fini';
+    else if (prochaine === auj) quand = 'aujourd’hui';
+    else if (prochaine === ajouterJours(auj, 1)) quand = 'demain';
+    else quand = court(prochaine);
+
+    const li = ligneGlissable({
+      classe: `budget-ligne budget-rec${revenu ? ' revenu' : ''}${prochaine ? '' : ' termine'}`,
+      contenu: [
+        h('span', { class: 'budget-ligne-icone', 'aria-hidden': 'true' }, cat.icone),
+        h('span', { class: 'budget-ligne-texte' },
+          h('span', { class: 'budget-ligne-titre' }, c.titre),
+          h('span', { class: 'budget-ligne-details' }, details.join(' · '))),
+        h('span', { class: 'budget-rec-droite' },
+          h('span', { class: 'budget-ligne-montant' }, montant),
+          h('span', { class: 'budget-rec-quand' }, quand)),
+      ],
+      actions: [
+        { texte: 'Modifier', onclick: () => ouvrir(c.id) },
+        { texte: 'Supprimer', classe: 'supprimer', onclick: () => supprimer(c) },
+      ],
+      onAppui: () => ouvrir(c.id),
+    });
+    const bouton = li.querySelector('.glisse-avant');
+    if (bouton) bouton.setAttribute('aria-label', `${c.titre}, ${montant}. ${details.join(', ')}. ${prochaine ? `Prochaine échéance ${quand}` : 'Terminé'}`);
+    return li;
+  }
+
+  function ouvrir(id) {
+    etat.defilementRecurrents = window.scrollY;
+    aller(`budget/recurrents/${id}`);
+  }
+
+  async function supprimer(c) {
+    if (!confirm(`Supprimer le récurrent « ${c.titre} » ?\n\nLes échéances déjà comptées restent dans le budget.`)) return;
+    etat.charges = etat.charges.filter((x) => x.id !== c.id);
+    dessiner();
+    const { error } = await supabase.from('charges_recurrentes').delete().eq('id', c.id);
+    if (error) {
+      message(`Impossible de supprimer : ${error.message}`, 'erreur');
+      return rechargerBientot();
+    }
+    message('Récurrent supprimé', 'succes');
+  }
+
+  // ---------- Chargement et synchro en direct -----------------
+  // Les prélèvements arrivés sont aussi ajoutés quand on ouvre
+  // cet onglet (comme pour le mois).
+  async function toutCharger(avecEcheances) {
+    if (avecEcheances && await mettreAJourEcheances(supabase)) etat.moisCharge = null;
+    await Promise.all([chargerCharges(supabase), chargerMembres(supabase), chargerEnfants(supabase)]);
+  }
+  let minuteur = null;
+  function rechargerBientot(avecEcheances = false) {
+    clearTimeout(minuteur);
+    minuteur = setTimeout(async () => {
+      try {
+        await toutCharger(avecEcheances);
+        dessiner();
+      } catch (e) {
+        console.error('Budget : rechargement impossible', e);
+      }
+    }, 300);
+  }
+
+  const revenir = etat.defilementRecurrents;
+  etat.defilementRecurrents = 0;
+  if (etat.chargesChargees) {
+    dessiner();
+    requestAnimationFrame(() => window.scrollTo(0, revenir));
+    toutCharger(true).then(dessiner).catch((e) => console.error('Budget : rechargement impossible', e));
+  } else {
+    zoneListe.append(h('p', { class: 'chargement' }, 'Chargement…'));
+    try {
+      await toutCharger(true);
+      dessiner();
+    } catch (e) {
+      vider(zoneListe);
+      zoneListe.append(h('p', { class: 'vide' }, 'Impossible de charger les récurrents. Vérifie ta connexion.'));
+      message(e.message, 'erreur');
+    }
+  }
+
+  const canal = supabase
+    .channel('budget-recurrents')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'charges_recurrentes' }, () => rechargerBientot())
+    .subscribe((etatCanal) => {
+      if (etatCanal === 'CHANNEL_ERROR' || etatCanal === 'TIMED_OUT') {
+        console.warn('Budget : synchro en direct indisponible', etatCanal);
+      }
+    });
+  const auRetour = () => {
+    if (document.visibilityState === 'visible') rechargerBientot(true);
+  };
+  document.addEventListener('visibilitychange', auRetour);
+
+  function nettoyer() {
+    supabase.removeChannel(canal);
+    document.removeEventListener('visibilitychange', auRetour);
+    window.removeEventListener('hashchange', nettoyer);
+    clearTimeout(minuteur);
+    nettoyagePrecedent = null;
+  }
+  window.addEventListener('hashchange', nettoyer);
+  nettoyagePrecedent = nettoyer;
+}
+
+
+// =============================================================
+//  ÉCRAN 5 — AJOUTER / MODIFIER UN RÉCURRENT
+// =============================================================
+//  Une seule page : titre et montant, catégorie, fréquence et
+//  dates, prélèvement automatique, payé par, concerne, note.
+//  Les changements valent pour les échéances à venir : celles
+//  déjà comptées dans le budget gardent leur montant.
+// =============================================================
+async function afficherFormRecurrent(zone, contexte, id) {
+  const { supabase, message } = contexte;
+  const moi = contexte.utilisateur.id;
+
+  let existant = null;
+  if (id) {
+    existant = etat.charges.find((c) => c.id === id) || null;
+    if (!existant) {
+      const { data } = await supabase.from('charges_recurrentes').select(COLONNES_CHARGES).eq('id', id).maybeSingle();
+      existant = data || null;
+    }
+    if (!existant) {
+      zone.append(
+        h('div', { class: 'carte' },
+          h('p', {}, 'Ce récurrent n’existe plus (il a peut-être été supprimé sur l’autre téléphone).'),
+          h('a', { class: 'bouton large budget-bouton-lien', href: '#/budget/recurrents' }, '‹ Retour aux récurrents'))
+      );
+      return;
+    }
+  }
+  try {
+    const attentes = [];
+    if (!etat.membres.length) attentes.push(chargerMembres(supabase));
+    if (!etat.enfants.length) attentes.push(chargerEnfants(supabase));
+    await Promise.all(attentes);
+  } catch (e) {
+    console.warn('Budget : membres indisponibles', e);
+  }
+  if (!Object.keys(etat.frequences).length) chargerFrequences(supabase).then(() => dessinerCategoriesRec());
+
+  // Valeurs en cours de saisie
+  let sens = existant ? existant.sens : 'depense';
+  let cat = existant ? existant.categorie : null;
+  let frequence = existant ? existant.frequence_mois : 1;
+  let debut = existant ? existant.debut : aujourdhui();
+  let fin = existant ? existant.fin : null;
+  let automatique = existant ? existant.automatique : false;
+  let payeur = existant ? existant.paye_par : null;
+  let enfants = existant ? [...(existant.enfants_ids || [])] : [];
+  let modifie = false;
+  const change = () => { modifie = true; };
+
+  // Mois à partir duquel les échéances comptent (mois de création).
+  const plancher = premierJour(existant ? moisDe(versTexte(new Date(existant.cree_le))) : moisActuel());
+
+  // ---------- En-tête : retour, titre, Dépense | Revenu -------
+  const titreEcran = h('h2', { class: 'budget-saisie-titre' });
+  const boutonDepense = h('button', { type: 'button', class: 'budget-sens', onclick: () => changerSens('depense') }, 'Dépense');
+  const boutonRevenu = h('button', { type: 'button', class: 'budget-sens', onclick: () => changerSens('revenu') }, 'Revenu');
+  // Le sens d'un récurrent existant ne change plus (ses échéances
+  // déjà comptées resteraient de l'autre sens).
+  const choixSens = existant ? null : h('div', { class: 'budget-sens-choix', role: 'group', 'aria-label': 'Dépense ou revenu' },
+    boutonDepense, boutonRevenu);
+  function dessinerEntete() {
+    titreEcran.textContent = existant
+      ? (sens === 'revenu' ? 'Modifier le revenu récurrent' : 'Modifier la charge récurrente')
+      : (sens === 'revenu' ? 'Nouveau revenu' : 'Nouvelle charge');
+    for (const [b, s] of [[boutonDepense, 'depense'], [boutonRevenu, 'revenu']]) {
+      b.classList.toggle('actif', sens === s);
+      b.setAttribute('aria-pressed', sens === s ? 'true' : 'false');
+    }
+  }
+  function changerSens(nouveau) {
+    if (sens === nouveau) return;
+    sens = nouveau;
+    change();
+    if (!categoriesDe(sens).some((c) => c.id === cat)) cat = null;
+    if (sens === 'revenu') enfants = [];
+    champTitre.placeholder = sens === 'revenu' ? 'Ex. : Salaire, allocations' : 'Ex. : Assurance auto, Netflix';
+    dessinerEntete();
+    dessinerCategoriesRec();
+    dessinerAutomatique();
+    dessinerPayeur();
+    dessinerConcerne();
+  }
+
+  // ---------- Titre + montant ---------------------------------
+  const champTitre = h('input', {
+    type: 'text', id: 'rec-titre', maxlength: TITRE_MAX, autocomplete: 'off', autocapitalize: 'sentences',
+    enterkeyhint: 'next', placeholder: sens === 'revenu' ? 'Ex. : Salaire, allocations' : 'Ex. : Assurance auto, Netflix',
+  });
+  champTitre.value = existant ? existant.titre : '';
+  champTitre.addEventListener('input', () => { change(); champTitre.classList.remove('a-choisir'); });
+  champTitre.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); champMontant.focus(); } });
+
+  const champMontant = h('input', {
+    type: 'text', id: 'rec-montant', inputmode: 'decimal', enterkeyhint: 'done', autocomplete: 'off',
+    class: 'budget-rec-champ-montant', placeholder: '0,00',
+  });
+  champMontant.value = existant ? texteChamp(enCentimes(existant.montant)) : '';
+  champMontant.addEventListener('input', () => { change(); saisieMontant.classList.remove('a-choisir'); });
+  champMontant.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); champMontant.blur(); } });
+  // À la sortie du champ, le montant est réécrit proprement
+  // (« 45,5 » → « 45,50 ») : ce qui est affiché est ce qui sera enregistré.
+  champMontant.addEventListener('blur', () => {
+    const v = lireMontant(champMontant.value);
+    if (v > 0 && v <= MONTANT_MAX_CENTIMES) champMontant.value = texteChamp(v);
+  });
+  const saisieMontant = h('label', { class: 'budget-rec-montant', for: 'rec-montant' },
+    champMontant, h('span', { class: 'budget-plafond-euro' }, '€'));
+
+  // ---------- Catégorie ---------------------------------------
+  const grille = h('div', { class: 'budget-grille', role: 'group', 'aria-label': 'Catégorie' });
+  function dessinerCategoriesRec() {
+    vider(grille);
+    const liste = categoriesTriees(sens);
+    if (cat && !liste.some((c) => c.id === cat)) liste.push(categorie(cat));   // catégorie retirée de la liste : gardée
+    for (const c of liste) {
+      const actif = cat === c.id;
+      grille.append(h('button', {
+        type: 'button',
+        class: `budget-grille-choix${actif ? ' actif' : ''}`,
+        'aria-pressed': actif ? 'true' : 'false',
+        'aria-label': c.nom,
+        onclick: () => {
+          cat = c.id;
+          change();
+          grille.classList.remove('a-choisir');
+          dessinerCategoriesRec();
+        },
+      },
+        h('span', { class: 'budget-grille-icone', 'aria-hidden': 'true' }, c.icone),
+        h('span', { class: 'budget-grille-nom' }, nomCourt(c))));
+    }
+  }
+
+  // ---------- Fréquence ---------------------------------------
+  const zoneFrequences = h('div', { class: 'budget-frequences', role: 'group', 'aria-label': 'Fréquence' });
+  function dessinerFrequences() {
+    vider(zoneFrequences);
+    for (const f of FREQUENCES) {
+      const actif = frequence === f.mois;
+      zoneFrequences.append(h('button', {
+        type: 'button',
+        class: `budget-puce${actif ? ' actif' : ''}`,
+        'aria-pressed': actif ? 'true' : 'false',
+        onclick: () => { frequence = f.mois; change(); dessinerFrequences(); dessinerQuand(); },
+      }, f.nom));
+    }
+  }
+
+  // ---------- Première échéance -------------------------------
+  const texteDebut = h('span', {});
+  const champDebut = h('input', { type: 'date', class: 'budget-champ-date', 'aria-label': 'Première échéance' });
+  const puceDebut = h('label', { class: 'budget-puce budget-puce-date actif budget-rec-date' }, texteDebut, champDebut);
+  champDebut.addEventListener('click', () => {
+    try { if (champDebut.showPicker) champDebut.showPicker(); } catch (e) { /* sans importance */ }
+  });
+  champDebut.addEventListener('change', () => {
+    if (!dateValide(champDebut.value)) return;
+    debut = champDebut.value;
+    if (fin && fin < debut) fin = null;
+    change();
+    dessinerQuand();
+  });
+
+  // ---------- Fin : Sans fin · Jusqu'au… ----------------------
+  const puceSansFin = h('button', {
+    type: 'button', class: 'budget-puce',
+    onclick: () => { fin = null; change(); dessinerQuand(); },
+  }, 'Sans fin');
+  const texteFin = h('span', {});
+  const champFin = h('input', { type: 'date', class: 'budget-champ-date', 'aria-label': 'Dernière échéance au plus tard' });
+  const puceFin = h('label', { class: 'budget-puce budget-puce-date' }, texteFin, champFin);
+  champFin.addEventListener('click', () => {
+    try { if (champFin.showPicker) champFin.showPicker(); } catch (e) { /* sans importance */ }
+  });
+  champFin.addEventListener('change', () => {
+    if (!dateValide(champFin.value)) return;
+    if (champFin.value < debut) {
+      message('La fin doit tomber après la première échéance.', 'erreur');
+      champFin.value = fin || '';
+      return;
+    }
+    fin = champFin.value;
+    change();
+    dessinerQuand();
+  });
+
+  const phrase = h('p', { class: 'budget-rec-phrase' });
+  const zoneAvertissement = h('div', {});
+
+  function dessinerQuand() {
+    texteDebut.textContent = `📅 ${dateMoyenne(debut)}`;
+    champDebut.value = debut;
+    puceSansFin.classList.toggle('actif', !fin);
+    puceSansFin.setAttribute('aria-pressed', fin ? 'false' : 'true');
+    puceFin.classList.toggle('actif', !!fin);
+    texteFin.textContent = fin ? `📅 Jusqu’au ${jourMois(fin)}` : '📅 Jusqu’au…';
+    champFin.value = fin || '';
+    champFin.min = debut;
+
+    // Phrase : « Chaque mois le 5 · prochaine : lun. 5 janv. »
+    const c = { debut, fin, frequence_mois: frequence };
+    const auj = aujourdhui();
+    const suivante = prochaineEcheance(c, auj);
+    vider(phrase);
+    phrase.append(`${texteRythme(frequence, debut, true)}.`);
+    phrase.append(h('br'), suivante
+      ? `Prochaine échéance\u00a0: ${dateCourte(suivante)}.`
+      : 'Plus d’échéance à venir (fin dépassée).');
+
+    // Échéances déjà passées qui vont compter (choix de Nathan :
+    // prévenir, et proposer de commencer plus tard).
+    vider(zoneAvertissement);
+    if (existant && debut === existant.debut && frequence === existant.frequence_mois) return;
+    const passees = echeancesEntre(c, plancher, ajouterJours(auj, -1));
+    if (!passees.length) return;
+    const dates = listeNoms(passees.map((e) => `${jourMois(e)}`));
+    const passe = passees.length > 1
+      ? `Les échéances du ${dates} sont déjà passées\u00a0: elles compteront dans le budget`
+      : `L’échéance du ${dates} est déjà passée\u00a0: elle comptera dans le budget`;
+    const comment = automatique
+      ? (passees.length > 1 ? ' (ajoutées tout de suite).' : ' (ajoutée tout de suite).')
+      : ` («\u00a0${sens === 'revenu' ? 'À recevoir' : 'À payer'}\u00a0»).`;
+    const avert = h('div', { class: 'budget-avertissement' },
+      h('p', {}, `${passe}${comment} Si c’est déjà noté dans le budget, commence plus tard.`));
+    if (suivante) {
+      avert.append(h('button', {
+        type: 'button', class: 'budget-puce',
+        onclick: () => { debut = suivante; if (fin && fin < debut) fin = null; change(); dessinerQuand(); },
+      }, `Commencer le ${jourMois(suivante)}`));
+    }
+    zoneAvertissement.append(avert);
+  }
+
+  // ---------- Prélèvement automatique -------------------------
+  const interrupteur = h('button', { type: 'button', role: 'switch', class: 'budget-interrupteur', id: 'rec-auto' });
+  const nomAuto = h('label', { class: 'budget-auto-nom', for: 'rec-auto' });
+  const aideAuto = h('p', { class: 'budget-auto-aide' });
+  interrupteur.addEventListener('click', () => { automatique = !automatique; change(); dessinerAutomatique(); dessinerQuand(); });
+  function dessinerAutomatique() {
+    interrupteur.classList.toggle('actif', automatique);
+    interrupteur.setAttribute('aria-checked', automatique ? 'true' : 'false');
+    const revenu = sens === 'revenu';
+    nomAuto.textContent = revenu ? 'Versement automatique' : 'Prélèvement automatique';
+    aideAuto.textContent = automatique
+      ? (revenu ? 'Compté tout seul dans le budget le jour venu.' : 'Comptée toute seule dans le budget le jour venu.')
+      :`Reste «\u00a0${revenu ? 'À recevoir' : 'À payer'}\u00a0» jusqu’à ce que tu touches «\u00a0${revenu ? '✓\u00a0Reçu' : '✓\u00a0Payé'}\u00a0».`;
+  }
+
+  // ---------- Payé par (ou reçu par) --------------------------
+  const titrePayeur = h('label', {});
+  const zonePayeur = h('div', { class: 'budget-segments', role: 'group' });
+  function dessinerPayeur() {
+    titrePayeur.textContent = sens === 'revenu' ? 'Reçu par' : 'Payé par';
+    zonePayeur.setAttribute('aria-label', titrePayeur.textContent);
+    vider(zonePayeur);
+    const choix = [null, ...personnes(moi).map((m) => m.user_id)];
+    zonePayeur.style.setProperty('--colonnes', String(choix.length));
+    for (const idPersonne of choix) {
+      const actif = (payeur || null) === idPersonne;
+      zonePayeur.append(h('button', {
+        type: 'button',
+        class: `budget-segment${actif ? ' actif' : ''}`,
+        'aria-pressed': actif ? 'true' : 'false',
+        onclick: () => { payeur = idPersonne; change(); dessinerPayeur(); },
+      }, nomPayeur(idPersonne, moi)));
+    }
+  }
+
+  // ---------- Concerne (dépenses seulement) -------------------
+  const zoneConcerne = h('div', {});
+  function dessinerConcerne() {
+    vider(zoneConcerne);
+    if (sens !== 'depense' || !etat.enfants.length) return;
+    zoneConcerne.append(
+      h('label', {}, 'Concerne', h('span', { class: 'budget-facultatif' }, ' (facultatif)')),
+      h('div', { class: 'budget-enfants', role: 'group', 'aria-label': 'Concerne' },
+        etat.enfants.map((e) => {
+          const actif = enfants.includes(e.id);
+          return h('button', {
+            type: 'button',
+            class: `budget-puce${actif ? ' actif' : ''}`,
+            'aria-pressed': actif ? 'true' : 'false',
+            onclick: () => {
+              enfants = actif ? enfants.filter((x) => x !== e.id) : [...enfants, e.id];
+              change();
+              dessinerConcerne();
+            },
+          }, `👶 ${e.prenom}`);
+        }))
+    );
+  }
+
+  // ---------- Note --------------------------------------------
+  const champNote = h('input', {
+    type: 'text', id: 'rec-note', maxlength: NOTE_MAX, autocomplete: 'off',
+    autocapitalize: 'sentences', enterkeyhint: 'done', placeholder: 'Ex. : contrat n° à retrouver dans les mails',
+  });
+  champNote.value = existant ? existant.note || '' : '';
+  champNote.addEventListener('input', change);
+  champNote.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); champNote.blur(); } });
+
+  // ---------- Arrêter / supprimer (récurrent existant) --------
+  let boutonArreter = null;
+  let boutonSupprimer = null;
+  if (existant) {
+    const auj = aujourdhui();
+    const derniere = derniereEcheance(existant, auj);
+    // « Arrêter » : seulement s'il a déjà commencé et n'est pas fini.
+    if (derniere && prochaineEcheance(existant, ajouterJours(auj, 1))) {
+      boutonArreter = h('button', { type: 'button', class: 'bouton discret large budget-supprimer', onclick: () => arreter(derniere) },
+        '⏹ Arrêter ce récurrent');
+    }
+    boutonSupprimer = h('button', { type: 'button', class: 'bouton discret large budget-supprimer', onclick: supprimer },
+      '🗑️ Supprimer le récurrent');
+  }
+
+  // ---------- Barre du bas ------------------------------------
+  const boutonAnnuler = h('button', { type: 'button', class: 'bouton', onclick: () => annuler() }, 'Annuler');
+  const boutonPrincipal = h('button', { type: 'button', class: 'bouton principal', onclick: () => enregistrer() },
+    existant ? 'Enregistrer' : 'Ajouter');
+
+  // ---------- Mise en page ------------------------------------
+  dessinerEntete();
+  dessinerCategoriesRec();
+  dessinerFrequences();
+  dessinerAutomatique();
+  dessinerQuand();
+  dessinerPayeur();
+  dessinerConcerne();
+
+  zone.append(h('div', { class: 'budget-saisie' },
+    h('button', { type: 'button', class: 'budget-retour', onclick: () => annuler() }, '‹ Récurrents'),
+    h('div', { class: 'budget-saisie-haut' }, titreEcran, choixSens),
+    existant
+      ? h('p', { class: 'budget-info-echeance' },
+          'Les changements valent pour les prochaines échéances. Celles déjà comptées dans le budget ne changent pas.')
+      : null,
+    h('section', { class: 'carte budget-carte budget-champs' },
+      h('div', { class: 'budget-rec-haut' },
+        h('div', {}, h('label', { for: 'rec-titre' }, 'Titre'), champTitre),
+        h('div', {}, h('label', { for: 'rec-montant' }, 'Montant'), saisieMontant))),
+    h('section', { class: 'carte budget-carte budget-champs' },
+      h('label', {}, 'Catégorie'),
+      grille),
+    h('section', { class: 'carte budget-carte budget-champs' },
+      h('label', {}, 'Fréquence'),
+      zoneFrequences,
+      h('label', {}, existant ? 'Échéances à partir du' : 'Première échéance'),
+      puceDebut,
+      phrase,
+      zoneAvertissement,
+      h('label', {}, 'Fin'),
+      h('div', { class: 'budget-rec-fin' }, puceSansFin, puceFin)),
+    h('section', { class: 'carte budget-carte budget-champs' },
+      h('div', { class: 'budget-auto' }, nomAuto, interrupteur),
+      aideAuto,
+      titrePayeur,
+      zonePayeur,
+      zoneConcerne,
+      h('label', { for: 'rec-note' }, 'Note', h('span', { class: 'budget-facultatif' }, ' (facultatif)')),
+      champNote),
+    boutonArreter,
+    boutonSupprimer,
+    h('div', { class: 'budget-barre-bas' }, boutonAnnuler, boutonPrincipal)));
+
+  // ---------- Enregistrer / annuler / arrêter / supprimer -----
+  const quitter = () => aller('budget/recurrents', true);
+
+  function annuler() {
+    if (modifie && !confirm('Abandonner les modifications ?')) return;
+    quitter();
+  }
+
+  function secouer(el) {
+    el.classList.remove('a-choisir');
+    void el.offsetWidth;   // relance l'animation
+    el.classList.add('a-choisir');
+  }
+
+  async function enregistrer() {
+    const titre = champTitre.value.trim();
+    if (!titre) {
+      secouer(champTitre);
+      champTitre.focus();
+      return message('Donne un titre (ex. : Assurance auto).', 'erreur');
+    }
+    const centimes = lireMontant(champMontant.value);
+    if (!(centimes > 0) || centimes > MONTANT_MAX_CENTIMES) {
+      secouer(saisieMontant);
+      champMontant.focus();
+      return message(champMontant.value.trim() ? 'Montant non valable (ex. : 45 ou 45,50).' : 'Tape un montant.', 'erreur');
+    }
+    champMontant.value = texteChamp(centimes);
+    if (!cat) {
+      secouer(grille);
+      grille.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return message('Choisis une catégorie.', 'erreur');
+    }
+    const donnees = {
+      titre,
+      montant: centimes / 100,
+      categorie: cat,
+      frequence_mois: frequence,
+      debut,
+      fin: fin || null,
+      automatique,
+      paye_par: payeur || null,
+      enfants_ids: sens === 'depense' ? enfants : [],
+      note: champNote.value.trim(),
+    };
+    if (!existant) donnees.sens = sens;
+
+    boutonPrincipal.disabled = true;
+    boutonPrincipal.textContent = 'Enregistrement…';
+    const requete = existant
+      ? supabase.from('charges_recurrentes').update(donnees).eq('id', existant.id)
+      : supabase.from('charges_recurrentes').insert(donnees);
+    const { data, error } = await requete.select(COLONNES_CHARGES).single();
+    if (error) {
+      boutonPrincipal.disabled = false;
+      boutonPrincipal.textContent = existant ? 'Enregistrer' : 'Ajouter';
+      return message(`Impossible d’enregistrer : ${error.message}`, 'erreur');
+    }
+    memoriserCharge(data);
+    modifie = false;
+    // Échéances automatiques arrivées : ajoutées tout de suite au budget.
+    const ajoutees = await mettreAJourEcheances(supabase);
+    if (ajoutees) etat.moisCharge = null;   // le mois sera relu
+    const quoi = existant ? 'Récurrent enregistré ✅' : 'Récurrent ajouté ✅';
+    message(ajoutees ? `${quoi} · ${pluriel(ajoutees, 'échéance ajoutée', 'échéances ajoutées')} au budget` : quoi, 'succes');
+    quitter();
+  }
+
+  async function arreter(derniere) {
+    const autres = modifie ? '\n\nTes autres modifications ne seront pas enregistrées.' : '';
+    if (!confirm(`Arrêter « ${existant.titre} » ?\n\nDernière échéance : ${dateCourte(derniere)}. Il passera dans « Terminés » (tu pourras le reprendre).${autres}`)) return;
+    const { data, error } = await supabase.from('charges_recurrentes')
+      .update({ fin: derniere }).eq('id', existant.id).select(COLONNES_CHARGES).single();
+    if (error) return message(`Impossible d’enregistrer : ${error.message}`, 'erreur');
+    memoriserCharge(data);
+    modifie = false;
+    message(`« ${existant.titre} » arrêté`, 'succes');
+    quitter();
+  }
+
+  async function supprimer() {
+    if (!confirm(`Supprimer le récurrent « ${existant.titre} » ?\n\nLes échéances déjà comptées restent dans le budget.`)) return;
+    const { error } = await supabase.from('charges_recurrentes').delete().eq('id', existant.id);
+    if (error) return message(`Impossible de supprimer : ${error.message}`, 'erreur');
+    etat.charges = etat.charges.filter((c) => c.id !== existant.id);
+    modifie = false;
+    message('Récurrent supprimé', 'succes');
+    quitter();
+  }
+
+  function nettoyer() {
+    window.removeEventListener('hashchange', nettoyer);
+    nettoyagePrecedent = null;
+  }
+  window.addEventListener('hashchange', nettoyer);
+  nettoyagePrecedent = nettoyer;
+
+  if (!existant) champTitre.focus({ preventScroll: true });
 }
