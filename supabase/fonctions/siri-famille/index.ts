@@ -85,6 +85,13 @@ const DEBUTS_TACHE = /^(?:(?:une\s+)?(?:tâche|tache)\s*:\s*|(?:ajoute|rajoute|m
 // Débuts de phrase retirés du titre d'un événement.
 const DEBUTS_AGENDA = /^(?:(?:ajoute|rajoute|mets|note|crée)[rsz]?\s+(?:à|a|dans)\s+(?:l'agenda|mon agenda|l'calendrier|le calendrier|au calendrier)\s*:?\s*|(?:ajoute|rajoute|mets|note)[rsz]?\s+(?:au calendrier|à l'agenda)\s*:?\s*)/i;
 
+// Erreurs connues de la dictée de l'iPhone (mot écrit → mot dit).
+// Ex. « samedi » est souvent écrit « Sam ». La correction n'est pas
+// faite si ce mot est le prénom d'une personne ou d'un enfant du foyer.
+const CORRECTIONS_DICTEE: Record<string, string> = {
+  sam: 'samedi',
+};
+
 // Mots qui rendent une tâche importante (retirés du titre).
 const IMPORTANT = /(?:^|[\s,;:]+)(?:(?:c'est\s+)?(?:très\s+|super\s+)?(?:importante?|urgente?|prioritaire)|en\s+urgence|en\s+priorité)(?![\p{L}\d])/giu;
 
@@ -422,14 +429,25 @@ function devinerCategorie(titre: string): string | null {
 }
 
 // ---------- Ce que la fonction comprend ---------------------------------
-const preparer = (texte: string) => texte.normalize('NFC').replace(/[’‘]/g, "'").replace(/\s+/g, ' ')
-  .trim().replace(/^[«"“\s-]+|[»"”\s.!?…]+$/g, '');
+/** Nettoie la phrase et corrige les erreurs connues de la dictée. */
+function preparer(texte: string, ctx?: Contexte): string {
+  let t = texte.normalize('NFC').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+  if (ctx) {
+    const prenoms = [...ctx.membres.map((m) => m.prenom), ...ctx.enfants.map((e) => e.prenom)]
+      .filter((p): p is string => !!p).map(sansAccents);
+    for (const [ecrit, dit] of Object.entries(CORRECTIONS_DICTEE)) {
+      if (prenoms.includes(ecrit)) continue;
+      t = t.replace(new RegExp(`${AVANT}${echapper(ecrit)}\\.?${APRES}`, 'giu'), dit);
+    }
+  }
+  return t.replace(/^[«"“\s-]+|[»"”\s.!?…]+$/g, '');
+}
 
 export type TacheComprise = { titre: string; echeance: string | null; assigne_a: string | null; importante: boolean };
 
 export function comprendreTache(texte: string, ctx: Contexte): TacheComprise | null {
   const auj = lireIso(ctx.aujourdhui);
-  let t = preparer(texte).replace(DEBUTS_TACHE, '');
+  let t = preparer(texte, ctx).replace(DEBUTS_TACHE, '');
   const sansImportant = t.replace(IMPORTANT, ' ').trim();
   const importante = sansImportant !== t.trim();
   t = sansImportant.replace(DEBUTS_TACHE, '');
@@ -455,7 +473,7 @@ const hh = (x: Heure | null) => (x ? `${String(x.h).padStart(2, '0')}:${String(x
 
 export function comprendreEvenement(texte: string, ctx: Contexte): EvenementCompris | null {
   const auj = lireIso(ctx.aujourdhui);
-  let t = preparer(texte).replace(DEBUTS_AGENDA, '');
+  let t = preparer(texte, ctx).replace(DEBUTS_AGENDA, '');
   const p = trouverPersonne(t, ctx); t = p.texte;
   // L'heure d'abord (« mardi 14 h 30 » : 14 n'est pas un jour).
   const partie = PARTIE_DU_JOUR.exec(t)?.[1] ?? null;
@@ -668,7 +686,7 @@ Deno.serve(async (demande) => {
   if (!ev.journee && !ev.heure_debut) {
     // Pas d'heure dans la phrase : on la demande (rien n'est ajouté).
     if (!heure.trim()) return repondre(demande, 200, PHRASES.question);
-    const partie = PARTIE_DU_JOUR.exec(preparer(texte))?.[1] ?? null;
+    const partie = PARTIE_DU_JOUR.exec(preparer(texte, ctx))?.[1] ?? null;
     const h = lireReponseHeure(heure, partie);
     if (!h) return repondre(demande, 400, PHRASES.heureIncomprise);
     ev.journee = h.journee;
