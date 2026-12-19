@@ -623,7 +623,8 @@ Deno.serve(async (demande) => {
   const code = typeof corps.code === 'string' ? corps.code.trim() : '';
   if (!/^[0-9a-f]{64}$/.test(code)) return repondre(demande, 401, PHRASES.codeInconnu);
 
-  const action = typeof corps.action === 'string' ? corps.action.trim().toLowerCase() : '';
+  // « tache », « tâche », « Tâche »… (le clavier de l'iPhone ajoute parfois l'accent).
+  const action = typeof corps.action === 'string' ? sansAccents(corps.action.trim()) : '';
   const texte = typeof corps.texte === 'string' ? corps.texte : '';
   const heure = typeof corps.heure === 'string' ? corps.heure : '';
   if (texte.length > TEXTE_MAX || heure.length > TEXTE_MAX) return repondre(demande, 400, PHRASES.tropLong);

@@ -122,6 +122,10 @@ const FONCTIONS_SERVEUR = [
   { nom: 'alertes_annuler', parametres: { p_user: '00000000-0000-0000-0000-000000000000', p_cle: 'test' } },
   { nom: 'alertes_cle_valide', parametres: { p_cle: 'test' } },
   { nom: 'siri_ajouter', parametres: { p_code: '0'.repeat(64), p_articles: [{ nom: 'test' }] } },
+  { nom: 'siri_contexte', parametres: { p_code: '0'.repeat(64) } },
+  { nom: 'siri_ajouter_tache', parametres: { p_code: '0'.repeat(64), p_tache: { titre: 'test' } } },
+  { nom: 'siri_ajouter_evenement', parametres: { p_code: '0'.repeat(64), p_evenement: { titre: 'test', categorie: 'divers', date: '2030-01-01' } } },
+  { nom: 'siri_programme', parametres: { p_code: '0'.repeat(64) } },
   // Réservée aux personnes connectées (inscription d'un téléphone).
   { nom: 'abonnement_push_enregistrer', libelle: 'refusée aux visiteurs',
     parametres: { p_endpoint: 'https://web.push.apple.com/test', p_p256dh: 'x', p_auth: 'x', p_appareil: 'test' } },
@@ -157,6 +161,7 @@ const FONCTIONS_EN_LIGNE = [
   'alerte-test',
   'alertes-envoi',
   'siri-courses',
+  'siri-famille',
 ];
 
 async function testerFonctionEnLigne(nom) {

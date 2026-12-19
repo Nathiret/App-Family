@@ -1,23 +1,25 @@
 // =============================================================
-//  SIRI → COURSES — étape 5.6
+//  SIRI — étapes 5.6 (courses) et 5.8 (tâches, agenda, programme)
 // =============================================================
 //  Page « Mon compte › 🎙️ Siri ».   Adresse : #/compte/siri
 //
-//  « Dis Siri, ajoute aux courses » → Siri demande « Quel article ? »
-//  → les articles arrivent dans la liste de courses, dans leur rayon
-//  habituel, et apparaissent aussitôt sur l'autre téléphone.
+//  Raccourcis de l'iPhone (app Raccourcis) :
+//   🛒 « Ajoute aux courses »  → fonction serveur « siri-courses »
+//   ✅ « Ajoute une tâche »    → fonction serveur « siri-famille »
+//   📅 « Ajoute à l'agenda »   → fonction serveur « siri-famille »
+//   ☀️ « Programme du jour »   → fonction serveur « siri-famille »
+//  Chaque raccourci n'est présenté que si son module est actif.
 //
 //  Fonctionnement :
-//   - Le raccourci « Ajoute aux courses » (app Raccourcis de
-//     l'iPhone) envoie la phrase à la fonction serveur
-//     « siri-courses », avec le CODE SECRET de ce téléphone (pas
-//     d'e-mail ni de mot de passe dans le raccourci).
+//   - Les raccourcis envoient la phrase avec le CODE SECRET de ce
+//     téléphone (pas d'e-mail ni de mot de passe). Un seul code par
+//     téléphone sert pour tous ses raccourcis.
 //   - Cette page gère MES codes (table codes_siri, script
 //     05f-siri.sql) : un par téléphone ; créer, copier, renommer,
 //     désactiver / réactiver, supprimer. Le code est toujours tiré
 //     au hasard par la base.
-//   - Un code désactivé ou supprimé : le raccourci répond aussitôt
-//     « Ce raccourci n'est plus autorisé ».
+//   - Un code désactivé ou supprimé : les raccourcis répondent
+//     aussitôt « Ce raccourci n'est plus autorisé ».
 //
 //  Les textes affichés sont écrits directement ici : pour en
 //  changer un, cherche la phrase dans ce fichier et modifie-la.
@@ -31,10 +33,40 @@ const ARTICLES_MAX = 10;   // articles par phrase
 const CODES_MAX = 10;      // codes par personne
 const NOM_MAX = 40;        // longueur du nom d'un code
 
-// Nom exact du raccourci = ce qu'on dit à Siri.
-const NOM_RACCOURCI = 'Ajoute aux courses';
+// Les raccourcis. « nom » = nom exact du raccourci = ce qu'on dit
+// à Siri. « modules » : présenté si l'un de ces modules est actif.
+// « action » : valeur du champ « action » (fonction siri-famille).
+const RACCOURCIS = [
+  {
+    id: 'courses', modules: ['courses'], icone: '🛒', nom: 'Ajoute aux courses',
+    fonction: 'siri-courses', question: 'Quel article ?',
+    exemple: 'du lait, 6 œufs et 2 kg de pommes',
+    aide: `« et » entre les articles, ${ARTICLES_MAX} au maximum ; rayon habituel, pas de doublon.`,
+  },
+  {
+    id: 'tache', modules: ['taches'], icone: '✅', nom: 'Ajoute une tâche',
+    fonction: 'siri-famille', action: 'tache', question: 'Quelle tâche ?',
+    exemple: 'appeler le garage demain, c’est important',
+    aide: 'pour toi, sauf « pour » + prénom ou « pour nous deux » ; sans jour dit, sans date.',
+  },
+  {
+    id: 'agenda', modules: ['calendrier'], icone: '📅', nom: 'Ajoute à l’agenda',
+    fonction: 'siri-famille', action: 'agenda', question: 'Quel événement ?',
+    exemple: 'dentiste mardi à 14 h 30',
+    aide: 'sans heure, Siri la demande (ou dis « toute la journée ») ; pour vous deux, sauf « pour » + prénom.',
+  },
+  {
+    id: 'programme', modules: ['taches', 'calendrier'], icone: '☀️', nom: 'Programme du jour',
+    fonction: 'siri-famille', action: 'programme', question: null, exemple: null,
+    aide: 'Siri lit tes tâches du jour et en retard, et tes événements du jour.',
+  },
+];
 
-const ADRESSE_FONCTION = `${SUPABASE_URL}/functions/v1/siri-courses`;
+// Début de la question de la fonction serveur quand l'heure manque
+// (le raccourci de l'agenda teste ce texte).
+const QUESTION_HEURE = 'À quelle heure';
+
+const adresse = (fonction) => `${SUPABASE_URL}/functions/v1/${fonction}`;
 const COLONNES = 'id, nom, code, actif, derniere_utilisation, cree_le';
 
 // ---------- Outils -------------------------------------------------
@@ -75,8 +107,12 @@ export async function afficherSiri(zone, contexte) {
   let codes = [];
   let ouvert = null;            // id du code dont les actions sont affichées
   let occupe = false;
-  let aideOuverte = null;       // null = choisi automatiquement
   let nomNouveau = nomParDefaut;
+
+  // Seulement les raccourcis dont un module est actif.
+  const actifs = new Set((contexte.modules || []).map((m) => m.id));
+  const raccourcis = RACCOURCIS.filter((r) => r.modules.some((m) => actifs.has(m)));
+  const installOuvert = {};     // id du raccourci → aide ouverte ?
 
   const zoneCodes = h('section', { class: 'carte al-carte siri-carte' });
   const zoneAide = h('div', {});
@@ -87,12 +123,14 @@ export async function afficherSiri(zone, contexte) {
 
     h('section', { class: 'carte al-carte' },
       h('p', { class: 'al-texte siri-intro' },
-        `Dis « Dis Siri, ${NOM_RACCOURCI.toLowerCase()} ». Siri demande « Quel article ? » : réponds par exemple « du lait, 6 œufs et 2 kg de pommes ».`),
-      h('ul', { class: 'siri-points' },
-        h('li', {}, 'Dis « et » entre les articles.'),
-        h('li', {}, `${ARTICLES_MAX} articles au maximum à la fois.`),
-        h('li', {}, 'Chaque article va dans son rayon habituel et apparaît aussitôt sur l’autre téléphone.'),
-        h('li', {}, 'Un article déjà sur la liste n’est pas ajouté deux fois.'))),
+        'Dis « Dis Siri » suivi du nom du raccourci. Ce que tu ajoutes apparaît aussitôt sur l’autre téléphone.'),
+      h('ul', { class: 'siri-raccourcis' }, ...raccourcis.map((r) =>
+        h('li', {},
+          h('span', { class: 'siri-raccourci-icone', 'aria-hidden': 'true' }, r.icone),
+          h('span', { class: 'siri-raccourci-texte' },
+            h('strong', {}, `« ${r.nom} »`),
+            h('span', { class: 'siri-raccourci-detail' },
+              r.exemple ? `${r.question} « ${r.exemple} » · ${r.aide}` : r.aide)))))),
 
     zoneCodes,
     zoneAide));
@@ -103,7 +141,7 @@ export async function afficherSiri(zone, contexte) {
     zoneCodes.append(
       h('h3', { class: 'al-sous-titre' }, 'Mes codes Siri'),
       h('p', { class: 'petit siri-sous-note' },
-        'Un code par téléphone : il remplace l’e-mail et le mot de passe dans le raccourci. Ne le partage pas.'));
+        'Un code par téléphone, pour tous ses raccourcis : il remplace l’e-mail et le mot de passe. Ne le partage pas.'));
 
     if (codes.length) {
       zoneCodes.append(h('ul', { class: 'al-liste siri-liste' }, ...codes.map(ligneCode)));
@@ -170,8 +208,8 @@ export async function afficherSiri(zone, contexte) {
         }, 'Copier le code'),
         h('p', { class: 'petit siri-note' },
           c.actif
-            ? `Se termine par « …${c.code.slice(-4)} ». À coller dans le raccourci, champ « code ».`
-            : 'Désactivé : le raccourci de ce téléphone répond « plus autorisé » tant que tu ne le réactives pas.'),
+            ? `Se termine par « …${c.code.slice(-4)} ». À coller dans chaque raccourci, champ « code ».`
+            : 'Désactivé : les raccourcis de ce téléphone répondent « plus autorisé » tant que tu ne le réactives pas.'),
         h('div', { class: 'siri-actions' },
           h('button', {
             type: 'button', class: 'bouton siri-action', disabled: occupe, onclick: () => basculer(c),
@@ -183,29 +221,78 @@ export async function afficherSiri(zone, contexte) {
 
   function dessinerAide() {
     vider(zoneAide);
-    // Ouverte d'office tant qu'aucun code n'a jamais servi.
-    const ouverte = aideOuverte ?? !codes.some((c) => c.derniere_utilisation);
-    const details = h('details', { class: 'carte al-carte siri-aide', open: ouverte },
-      h('summary', {}, 'Installer le raccourci sur l’iPhone'),
-      h('ol', { class: 'siri-etapes' },
-        h('li', {}, 'Ci-dessus : crée un code pour ce téléphone.'),
-        h('li', {}, 'Ouvre l’app Raccourcis et touche « + » (nouveau raccourci).'),
-        h('li', {}, 'Ajoute l’action « Demander une entrée », avec la question : ', h('strong', {}, 'Quel article ?')),
-        h('li', {}, 'Ajoute l’action « Obtenir le contenu de l’URL » et remplace l’adresse par celle‑ci :',
-          h('button', {
-            type: 'button', class: 'bouton siri-petit-bouton',
-            onclick: (ev) => copier(ADRESSE_FONCTION, 'Adresse copiée ✅', ev.currentTarget),
-          }, 'Copier l’adresse')),
-        h('li', {}, 'Touche la petite flèche de cette action, puis : Méthode ', h('strong', {}, 'POST'), ', Corps de la requête ', h('strong', {}, 'JSON'), '.'),
-        h('li', {}, '« Ajouter nouveau champ » › Texte : clé ', h('strong', {}, 'code'), ', valeur : ton code (« Copier le code » ci‑dessus).'),
-        h('li', {}, 'Encore « Ajouter nouveau champ » › Texte : clé ', h('strong', {}, 'texte'), ', valeur : la variable « Entrée indiquée » (barre au-dessus du clavier).'),
-        h('li', {}, 'Ajoute l’action « Afficher le contenu » : elle doit contenir « Contenu de l’URL ».'),
-        h('li', {}, 'Nomme le raccourci ', h('strong', {}, NOM_RACCOURCI), '.'),
-        h('li', {}, `Essaie : « Dis Siri, ${NOM_RACCOURCI.toLowerCase()} ». La première fois, choisis « Toujours autoriser ».`)),
+    if (!raccourcis.length) return;
+    zoneAide.append(h('section', { class: 'carte al-carte siri-aide' },
+      h('h3', { class: 'al-sous-titre siri-aide-titre' }, 'Installer un raccourci sur l’iPhone'),
+      h('p', { class: 'petit siri-aide-intro' },
+        'Dans l’app Raccourcis : touche « + », ajoute les actions dans l’ordre, puis nomme le raccourci.'),
+      ...raccourcis.map(partieInstallation),
       h('p', { class: 'petit siri-aide-note' },
-        'Nouveau téléphone ? Supprime l’ancien code ici et crée-en un nouveau pour lui.'));
-    details.addEventListener('toggle', () => { aideOuverte = details.open; });
-    zoneAide.append(details);
+        'Nouveau téléphone ? Supprime l’ancien code ici et crée-en un nouveau pour lui.')));
+  }
+
+  /** Bouton « Copier l'adresse » de la fonction serveur. */
+  function boutonAdresse(fonction) {
+    return h('button', {
+      type: 'button', class: 'bouton siri-petit-bouton',
+      onclick: (ev) => copier(adresse(fonction), 'Adresse copiée ✅', ev.currentTarget),
+    }, 'Copier l’adresse');
+  }
+
+  /** Étapes de l'action « Obtenir le contenu de l'URL » ; champs = [[clé, valeur…]]. */
+  function etapesUrl(fonction, champs, encore = false) {
+    return [
+      h('li', {}, encore
+        ? 'Encore « Obtenir le contenu de l’URL », avec la même adresse :'
+        : 'Ajoute l’action « Obtenir le contenu de l’URL » et remplace l’adresse par celle‑ci :',
+      boutonAdresse(fonction)),
+      h('li', {}, 'Touche la petite flèche de cette action : Méthode ', h('strong', {}, 'POST'),
+        ', Corps de la requête ', h('strong', {}, 'JSON'), '.'),
+      ...champs.map(([cle, ...valeur]) => h('li', {},
+        '« Ajouter nouveau champ » › Texte : clé ', h('strong', {}, cle), ', valeur : ', ...valeur, '.')),
+    ];
+  }
+
+  /** Une partie repliable par raccourci, avec ses étapes. */
+  function partieInstallation(r) {
+    const code = ['code', 'ton code (« Copier le code » ci‑dessus)'];
+    // Une fonction : chaque étape a besoin de son propre mot en gras.
+    const action = () => (r.action ? [['action', h('strong', {}, r.action)]] : []);
+    let etapes;
+    if (r.id === 'agenda') {
+      etapes = [
+        h('li', {}, '« Demander une entrée », question : ', h('strong', {}, r.question)),
+        h('li', {}, '« Définir la variable » : nom ', h('strong', {}, 'Événement'), ', valeur « Entrée indiquée ».'),
+        ...etapesUrl(r.fonction, [code, ...action(), ['texte', 'la variable « Événement »']]),
+        h('li', {}, '« Si » : « Contenu de l’URL » ', h('strong', {}, 'contient'), ' ', h('strong', {}, QUESTION_HEURE),
+          ' (l’iPhone ajoute « Sinon » et « Fin si »).'),
+        h('li', {}, 'Entre « Si » et « Sinon » : « Demander une entrée », question : ',
+          h('strong', {}, 'À quelle heure ? Ou toute la journée ?')),
+        ...etapesUrl(r.fonction, [code, ...action(), ['texte', 'la variable « Événement »'],
+          ['heure', '« Entrée indiquée » (la réponse à « À quelle heure »)']], true),
+        h('li', {}, 'Toujours avant « Sinon » : « Afficher le contenu » avec ce dernier « Contenu de l’URL ».'),
+        h('li', {}, 'Entre « Sinon » et « Fin si » : « Afficher le contenu » avec le premier « Contenu de l’URL ».'),
+      ];
+    } else {
+      etapes = [
+        r.question ? h('li', {}, '« Demander une entrée », question : ', h('strong', {}, r.question)) : null,
+        ...etapesUrl(r.fonction, [code, ...action(),
+          ...(r.question ? [['texte', 'la variable « Entrée indiquée » (barre au‑dessus du clavier)']] : [])]),
+        h('li', {}, '« Afficher le contenu » : il doit contenir « Contenu de l’URL ».'),
+      ];
+    }
+    etapes.push(
+      h('li', {}, 'Nomme le raccourci ', h('strong', {}, r.nom), '.'),
+      h('li', {}, `Essaie : « Dis Siri, ${r.nom.charAt(0).toLowerCase() + r.nom.slice(1)} ». La première fois, choisis « Toujours autoriser ».`));
+
+    const details = h('details', { class: 'siri-installer', open: !!installOuvert[r.id] },
+      h('summary', {},
+        h('span', { class: 'siri-raccourci-icone', 'aria-hidden': 'true' }, r.icone),
+        h('span', { class: 'siri-installer-nom' }, r.nom),
+        h('span', { class: 'siri-chevron', 'aria-hidden': 'true' })),
+      h('ol', { class: 'siri-etapes' }, ...etapes.filter(Boolean)));
+    details.addEventListener('toggle', () => { installOuvert[r.id] = details.open; });
+    return details;
   }
 
   // ---------- Lecture ------------------------------------------
@@ -246,7 +333,6 @@ export async function afficherSiri(zone, contexte) {
     }
     codes.push(data);
     ouvert = data.id;
-    aideOuverte = true;
     nomNouveau = nomParDefaut;
     message('Code créé ✅ Touche « Copier le code ».', 'succes');
     dessiner();

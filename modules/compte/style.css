@@ -215,15 +215,28 @@
 /* =============================================================
    PAGE « SIRI » (modules/compte/siri.js)
    ============================================================= */
-.siri-intro { margin-bottom: 0.4rem; }
-.siri-points {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-size: 0.88rem;
-  line-height: 1.4;
-  color: var(--greige-fonce);
+.siri-intro { margin-bottom: 0.5rem; }
+/* Les raccourcis : icône + « phrase » + exemple en petit */
+.siri-raccourcis { margin: 0; padding: 0; list-style: none; }
+.siri-raccourcis li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: start;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--greige);
 }
-.siri-points li + li { margin-top: 0.2rem; }
+.siri-raccourcis li:first-child { border-top: none; padding-top: 0.15rem; }
+.siri-raccourci-icone {
+  display: inline-flex;
+  justify-content: center;
+  width: 1.6rem;
+  font-size: 1.15rem;
+  line-height: 1.4;
+}
+.siri-raccourci-texte { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.siri-raccourci-texte strong { font-weight: 600; }
+.siri-raccourci-detail { font-size: 0.86rem; line-height: 1.4; color: var(--greige-fonce); }
 .siri-sous-note { margin: 0 0 0.3rem; line-height: 1.35; }
 
 /* Un code : ligne qui s'ouvre au toucher */
@@ -294,18 +307,26 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 .siri-creer { min-height: 46px; padding: 0.4rem 1.2rem; white-space: nowrap; }
 .siri-plein { margin: 0.6rem 0 0; text-align: center; }
 
-/* Installer le raccourci (repliable) */
-.al-carte.siri-aide { padding: 0; }
-.siri-aide summary {
-  padding: 0.8rem 0.9rem;
-  font-size: 0.95rem;
+/* Installer un raccourci : une partie repliable par raccourci */
+.siri-aide-titre { margin-bottom: 0.2rem; }
+.siri-aide-intro { margin: 0 0 0.35rem; line-height: 1.35; }
+.siri-installer { border-top: 1px solid var(--greige); }
+.siri-installer summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 50px;
   font-weight: 500;
-  color: var(--greige-fonce);
   cursor: pointer;
+  list-style: none;
 }
+.siri-installer summary::-webkit-details-marker { display: none; }
+.siri-installer summary:active { background: var(--accent-doux); }
+.siri-installer-nom { flex: 1; min-width: 0; }
+.siri-installer[open] .siri-chevron { transform: translateY(-2px) rotate(135deg); }
 .siri-etapes {
   margin: 0;
-  padding: 0 0.9rem 0.3rem 2.1rem;
+  padding: 0 0.2rem 0.75rem 1.6rem;
   font-size: 0.92rem;
   line-height: 1.4;
 }
@@ -318,4 +339,4 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
   font-size: 0.92rem;
   white-space: nowrap;
 }
-.siri-aide-note { margin: 0.3rem 0.9rem 0.85rem; line-height: 1.35; }
+.siri-aide-note { margin: 0; padding-top: 0.6rem; border-top: 1px solid var(--greige); line-height: 1.35; }
