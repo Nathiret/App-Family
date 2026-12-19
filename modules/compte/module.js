@@ -5,6 +5,9 @@
 //  - Permet de changer son mot de passe
 //  - Bouton de déconnexion
 //  - Lien « 🔔 Alertes » (notifications : page modules/compte/alertes.js)
+//  - Lien « 🎙️ Siri » (ajouter aux courses avec Siri : codes du
+//    raccourci, page modules/compte/siri.js ; seulement si le module
+//    Courses est actif)
 //  - Lien « 📲 Calendrier de l'iPhone » (abonnement Apple
 //    Calendrier, page fournie par le module Calendrier :
 //    modules/calendrier/abonnement.js)
@@ -12,6 +15,7 @@
 //  Adresses :
 //    #/compte                            la page du compte
 //    #/compte/alertes                    les alertes
+//    #/compte/siri                       Siri → courses
 //    #/compte/calendrier-iphone[/agenda] le calendrier de l'iPhone
 // =============================================================
 
@@ -50,6 +54,11 @@ export default {
       const { afficherAlertes } = await import('./alertes.js');
       return afficherAlertes(zone, contexte);
     }
+    const coursesActif = (contexte.modules || []).some((m) => m.id === 'courses');
+    if (sousPage === 'siri' && coursesActif) {
+      const { afficherSiri } = await import('./siri.js');
+      return afficherSiri(zone, contexte);
+    }
     if (sousPage === 'calendrier-iphone') {
       try {
         const { afficherAbonnement } = await import('../calendrier/abonnement.js');
@@ -63,6 +72,7 @@ export default {
 
     // Réglages.
     const liens = [ligneLien('🔔', 'Alertes', '#/compte/alertes')];
+    if (coursesActif) liens.push(ligneLien('🎙️', 'Siri', '#/compte/siri'));
     if ((contexte.modules || []).some((m) => m.id === 'calendrier')) {
       liens.push(ligneLien('📲', 'Calendrier de l’iPhone', '#/compte/calendrier-iphone'));
     }

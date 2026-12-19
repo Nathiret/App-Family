@@ -26,6 +26,7 @@ const TABLES = [
   'reglages_alertes',
   'alertes_envoyees',
   'alertes_confiees',
+  'codes_siri',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
@@ -120,6 +121,7 @@ const FONCTIONS_SERVEUR = [
   { nom: 'alertes_a_envoyer', parametres: {} },
   { nom: 'alertes_annuler', parametres: { p_user: '00000000-0000-0000-0000-000000000000', p_cle: 'test' } },
   { nom: 'alertes_cle_valide', parametres: { p_cle: 'test' } },
+  { nom: 'siri_ajouter', parametres: { p_code: '0'.repeat(64), p_articles: [{ nom: 'test' }] } },
   // Réservée aux personnes connectées (inscription d'un téléphone).
   { nom: 'abonnement_push_enregistrer', libelle: 'refusée aux visiteurs',
     parametres: { p_endpoint: 'https://web.push.apple.com/test', p_p256dh: 'x', p_auth: 'x', p_appareil: 'test' } },
@@ -154,6 +156,7 @@ async function testerFonctionServeur({ nom, parametres, libelle = 'réservée au
 const FONCTIONS_EN_LIGNE = [
   'alerte-test',
   'alertes-envoi',
+  'siri-courses',
 ];
 
 async function testerFonctionEnLigne(nom) {

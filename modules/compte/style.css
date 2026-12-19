@@ -210,3 +210,112 @@
 .al-segment.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
 .al-segment:active { transform: scale(0.98); }
 .al-note-segments { margin: 0.5rem 0 0.3rem; line-height: 1.35; }
+
+
+/* =============================================================
+   PAGE « SIRI » (modules/compte/siri.js)
+   ============================================================= */
+.siri-intro { margin-bottom: 0.4rem; }
+.siri-points {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--greige-fonce);
+}
+.siri-points li + li { margin-top: 0.2rem; }
+.siri-sous-note { margin: 0 0 0.3rem; line-height: 1.35; }
+
+/* Un code : ligne qui s'ouvre au toucher */
+.siri-ligne { border-top: 1px solid var(--greige); }
+.siri-ligne:first-child { border-top: none; }
+.siri-tete {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.35rem 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.siri-tete:active { background: var(--accent-doux); }
+.siri-nom-texte { overflow: hidden; text-overflow: ellipsis; }
+.siri-badge-off { color: var(--erreur); }
+/* Chevron dessiné en CSS : « › » fermé, « ⌄ » ouvert */
+.siri-chevron {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 0.35rem 0 0.2rem;
+  border-top: 2px solid var(--greige-moyen);
+  border-right: 2px solid var(--greige-moyen);
+  transform: rotate(45deg);
+  transition: transform 0.18s;
+}
+.siri-chevron.ouvert { transform: translateY(-2px) rotate(135deg); }
+
+/* Actions d'un code (sous la ligne ouverte) */
+.siri-detail { padding: 0 0 0.85rem 2.25rem; }
+.siri-detail-nom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
+.siri-etiquette { margin: 0; font-size: 0.9rem; color: var(--greige-fonce); }
+input.siri-champ-nom { min-height: 42px; padding: 0.45rem 0.8rem; }
+.siri-copier { min-height: 46px; margin-top: 0.6rem; white-space: nowrap; }
+.siri-note { margin: 0.45rem 0 0; line-height: 1.35; }
+.siri-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.siri-action { min-height: 44px; padding: 0.4rem 0.6rem; font-size: 0.95rem; white-space: nowrap; }
+.siri-supprimer { color: var(--erreur); }
+input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size: 15px; }
+
+/* Nouveau code */
+.siri-nouveau { margin-top: 0.4rem; padding-top: 0.7rem; border-top: 1px solid var(--greige); }
+.siri-nouveau.seul { margin-top: 0.2rem; padding-top: 0.2rem; border-top: none; }
+.siri-nouveau .siri-etiquette { display: block; margin-bottom: 0.35rem; }
+.siri-nouveau-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+.siri-nouveau-ligne input.siri-champ-nom { min-height: 46px; }
+.siri-creer { min-height: 46px; padding: 0.4rem 1.2rem; white-space: nowrap; }
+.siri-plein { margin: 0.6rem 0 0; text-align: center; }
+
+/* Installer le raccourci (repliable) */
+.al-carte.siri-aide { padding: 0; }
+.siri-aide summary {
+  padding: 0.8rem 0.9rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--greige-fonce);
+  cursor: pointer;
+}
+.siri-etapes {
+  margin: 0;
+  padding: 0 0.9rem 0.3rem 2.1rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.siri-etapes li + li { margin-top: 0.35rem; }
+.siri-petit-bouton {
+  display: flex;
+  min-height: 40px;
+  margin-top: 0.35rem;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+.siri-aide-note { margin: 0.3rem 0.9rem 0.85rem; line-height: 1.35; }
