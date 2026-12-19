@@ -968,3 +968,83 @@ a.bouton,
 }
 .budget-interrupteur.actif { background: var(--accent); }
 .budget-interrupteur.actif::after { transform: translateX(20px); }
+
+/* =============================================================
+   ÉCHÉANCES À VENIR ET RESTE PRÉVU (onglet « Mois »)
+   ============================================================= */
+/* « Reste prévu » sous Revenus · Dépenses · Reste */
+.budget-prevu {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.65rem 0.3rem 0;
+  padding: 0.55rem 0.25rem 0;
+  border-top: 1px solid var(--greige);
+}
+.budget-prevu-titre {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.budget-prevu-detail {
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--greige-fonce);
+  font-variant-numeric: tabular-nums;
+}
+.budget-prevu-valeur {
+  flex: none;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--succes);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.budget-prevu-valeur.negatif { color: var(--erreur); }
+
+/* Carte des échéances à venir */
+.budget-echeances { margin-bottom: 0.9rem; }
+.budget-avenir .glisse-avant { min-height: 56px; gap: 0.65rem; }
+/* Titre + montant en haut, état + « ✓ Payé » en dessous */
+.budget-avenir-corps {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.6rem;
+  row-gap: 0.1rem;
+}
+.budget-avenir-corps .budget-ligne-details { grid-column: 1; }
+.budget-avenir-corps .budget-payer { grid-column: 2; justify-self: end; }
+.budget-retard { color: var(--erreur); font-weight: 600; }
+/* Prélèvement à venir : grisé (il se comptera tout seul) */
+.budget-avenir.auto .budget-ligne-icone,
+.budget-avenir.auto .budget-ligne-titre,
+.budget-avenir.auto .budget-ligne-montant { opacity: 0.6; }
+.budget-avenir.revenu.auto .budget-ligne-montant { color: var(--texte); }
+/* Bouton « ✓ Payé » (zone repérée au toucher dans la ligne) */
+.budget-payer {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  margin: 0.15rem 0 0.1rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.budget-payer:active { background: var(--accent); color: #fff; }
+.budget-avenir.revenu .budget-payer { border-color: var(--succes); color: var(--succes); }
+.budget-avenir.revenu .budget-payer:active { background: var(--succes); color: #fff; }

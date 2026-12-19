@@ -12,6 +12,8 @@
 //  - Récurrents (loyer, assurances, abonnements, salaire…) :
 //    fréquence, première échéance, fin facultative, prélèvement
 //    automatique ; « Terminés » repliés en bas
+//  - Dans le mois : échéances à venir (« À payer » + « ✓ Payé »,
+//    prélèvements grisés), « Pas ce mois-ci » ; reste prévu
 //  - Mise à jour en direct sur les deux téléphones
 //
 //  Écrans, selon l'adresse :
@@ -188,6 +190,12 @@ function jourMois(texte) {
   const annee = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
   return `${d.getDate() === 1 ? '1er' : d.getDate()}\u00a0${MOIS_COURTS[d.getMonth()]}${annee}`;
 }
+/** « 5 janv. » : l'année seulement si la date est à plus de 11 mois d'aujourd'hui. */
+function jourMoisProche(texte) {
+  const auj = aujourdhui();
+  const proche = texte >= ajouterJours(auj, -330) && texte <= ajouterJours(auj, 330);
+  return proche ? jourMois(texte).replace(/ \d{4}$/, '') : jourMois(texte);
+}
 /** « Lun. 5 janvier » (avec l'année si ce n'est pas cette année). */
 function dateMoyenne(texte) {
   const d = lireDate(texte);
@@ -356,6 +364,9 @@ const etat = {
   charges: [],            // récurrents (table charges_recurrentes)
   chargesChargees: false, // les récurrents sont-ils en mémoire ?
   defilementRecurrents: 0, // position de défilement des récurrents
+  // Échéances de récurrents déjà réglées (payées, prélevées ou
+  // « pas ce mois-ci ») sur les 12 mois jusqu'au mois affiché :
+  echeancesReglees: { mois: null, lignes: [] },   // [{ charge_id, echeance }]
 };
 const COLONNES_CHARGES = 'id, sens, titre, montant, categorie, paye_par, enfants_ids, frequence_mois, debut, fin, automatique, rappel, note, cree_le';
 let nettoyagePrecedent = null;
@@ -382,6 +393,71 @@ async function chargerMois(supabase, mois) {
   if (mois !== etat.mois) return;   // un autre mois a été demandé entre-temps
   etat.lignes = data.sort(trierLignes);
   etat.moisCharge = mois;
+}
+
+/**
+ * Échéances déjà réglées pour le mois affiché et les 11 mois
+ * d'avant (un récurrent annuel peut avoir été payé plus tôt dans
+ * sa période).
+ */
+async function chargerEcheancesReglees(supabase, mois) {
+  const { data, error } = await supabase.from('depenses')
+    .select('charge_id, echeance')
+    .gte('echeance', premierJour(ajouterMois(mois, -11)))
+    .lte('echeance', dernierJour(mois));
+  if (error) throw error;
+  if (mois !== etat.mois) return;
+  etat.echeancesReglees = { mois, lignes: data.filter((l) => l.charge_id) };
+}
+function noterEcheanceReglee(ligne) {
+  if (!ligne.charge_id || !ligne.echeance) return;
+  etat.echeancesReglees.lignes.push({ charge_id: ligne.charge_id, echeance: ligne.echeance });
+}
+
+/**
+ * Échéances du mois qui n'ont pas encore de ligne dans le budget
+ * (mêmes règles que la base) :
+ *  - pas avant le mois de création du récurrent ;
+ *  - rien si le récurrent a déjà une ligne dans la même période
+ *    (même mois pour un mensuel ; les 3 derniers mois pour un
+ *    trimestriel, etc.), qu'elle soit payée, modifiée ou « pas
+ *    ce mois-ci ».
+ * Renvoie [{ charge, echeance }], triées par date.
+ */
+function echeancesAVenir(mois) {
+  if (etat.echeancesReglees.mois !== mois) return [];
+  const liste = [];
+  for (const c of etat.charges) {
+    const plancher = premierJour(moisDe(versTexte(new Date(c.cree_le))));
+    for (const e of echeancesEntre(c, premierJour(mois), dernierJour(mois))) {
+      if (e < plancher) continue;
+      const de = premierJour(ajouterMois(moisDe(e), -(c.frequence_mois - 1)));
+      const a = dernierJour(moisDe(e));
+      const reglee = etat.echeancesReglees.lignes.some((l) => l.charge_id === c.id && l.echeance >= de && l.echeance <= a);
+      if (!reglee) liste.push({ charge: c, echeance: e });
+    }
+  }
+  return liste.sort((x, y) => x.echeance.localeCompare(y.echeance) || x.charge.titre.localeCompare(y.charge.titre, 'fr'));
+}
+
+/**
+ * Ligne à enregistrer pour une échéance (payée ou « pas ce
+ * mois-ci »). Date : aujourd'hui si on paie dans le mois de
+ * l'échéance, sinon la date de l'échéance (elle reste comptée
+ * dans son mois, choix de Nathan).
+ */
+function ligneEcheance(c, echeance) {
+  const auj = aujourdhui();
+  return {
+    charge_id: c.id,
+    echeance,
+    montant: Number(c.montant),
+    categorie: c.categorie,
+    jour: moisDe(auj) === moisDe(echeance) ? auj : echeance,
+    paye_par: c.paye_par || null,
+    note: c.titre,
+    enfants_ids: c.sens === 'depense' ? (c.enfants_ids || []) : [],
+  };
 }
 
 async function chargerCharges(supabase) {
@@ -534,11 +610,12 @@ async function afficherMois(zone, contexte) {
   );
 
   const zoneTotaux = h('div', {});
+  const zoneEcheances = h('div', {});
   const zoneFiltres = h('div', { class: 'budget-puces', role: 'group', 'aria-label': 'Filtres' });
   const zoneCategories = h('div', {});
   const zoneListe = h('div', { class: 'budget-liste' });
   const zoneBas = h('div', {});
-  const contenu = h('div', { class: 'budget-contenu' }, zoneTotaux, zoneFiltres, zoneCategories, zoneListe, zoneBas);
+  const contenu = h('div', { class: 'budget-contenu' }, zoneTotaux, zoneEcheances, zoneFiltres, zoneCategories, zoneListe, zoneBas);
 
   // Bouton rond « + » en bas à droite (toujours à portée du pouce)
   const boutonPlus = h('button', {
@@ -574,7 +651,15 @@ async function afficherMois(zone, contexte) {
       : toutes;
     const visibles = etat.filtreCategorie ? base.filter((l) => l.categorie === etat.filtreCategorie) : base;
 
-    dessinerTotaux(toutes, base);
+    // Échéances à venir (récurrents pas encore dans le budget),
+    // avec les mêmes filtres que la liste.
+    const aVenir = echeancesAVenir(etat.mois);
+    const aVenirVisibles = aVenir.filter((x) =>
+      (!etat.filtreEnfants || (x.charge.sens === 'depense' && (x.charge.enfants_ids || []).length))
+      && (!etat.filtreCategorie || x.charge.categorie === etat.filtreCategorie));
+
+    dessinerTotaux(toutes, base, aVenir);
+    dessinerEcheances(aVenirVisibles);
     dessinerFiltres();
     dessinerCategories(base);
     dessinerListe(toutes, visibles);
@@ -587,7 +672,7 @@ async function afficherMois(zone, contexte) {
   }
 
   // ---------- Carte Revenus · Dépenses · Reste ----------------
-  function dessinerTotaux(toutes, base) {
+  function dessinerTotaux(toutes, base, aVenir) {
     vider(zoneTotaux);
     const bloc = (titre, valeur, classe = '') =>
       h('div', { class: `budget-total ${classe}`.trim() },
@@ -612,13 +697,154 @@ async function afficherMois(zone, contexte) {
     const revenus = somme(toutes.filter((l) => l.sens === 'revenu'));
     const depenses = somme(toutes.filter((l) => l.sens === 'depense'));
     const reste = revenus - depenses;
+
+    // Reste prévu : le reste, moins les charges à venir, plus les
+    // revenus attendus (choix de Nathan).
+    let prevu = null;
+    if (aVenir.length) {
+      const attendu = (sens) => aVenir.filter((x) => x.charge.sens === sens)
+        .reduce((t, x) => t + enCentimes(x.charge.montant), 0);
+      const plus = attendu('revenu');
+      const moins = attendu('depense');
+      const fin = reste + plus - moins;
+      const detail = [];
+      if (moins) detail.push(`−${euros(moins)} à payer`);
+      if (plus) detail.push(`+${euros(plus)} attendus`);
+      prevu = h('div', { class: 'budget-prevu' },
+        h('span', { class: 'budget-prevu-titre' }, 'Reste prévu', h('span', { class: 'budget-prevu-detail' }, detail.join(' · '))),
+        h('span', { class: `budget-prevu-valeur${fin < 0 ? ' negatif' : ''}` }, euros(fin)));
+    }
+
     zoneTotaux.append(
       h('section', { class: 'carte budget-totaux' },
         h('div', { class: 'budget-totaux-grille' },
           bloc('Revenus', euros(revenus), 'revenus'),
           bloc('Dépenses', euros(depenses), 'depenses'),
-          bloc('Reste', euros(reste), reste < 0 ? 'reste negatif' : 'reste positif')))
+          bloc('Reste', euros(reste), reste < 0 ? 'reste negatif' : 'reste positif')),
+        prevu)
     );
+  }
+
+  // ---------- Échéances à venir (récurrents) ------------------
+  //  Sans prélèvement : « À payer » (ou « À recevoir ») jusqu'à
+  //  « ✓ Payé » ; prélèvement automatique : grisé, « prélevé le 28 ».
+  //  Toucher « ✓ Payé » = payé au montant habituel ; toucher le
+  //  reste de la ligne = écran pré-rempli (changer le montant…) ;
+  //  glisser = « Pas ce mois-ci ».
+  function dessinerEcheances(liste) {
+    vider(zoneEcheances);
+    if (!liste.length) return;
+    const auj = aujourdhui();
+    // Les échéances à régler d'abord (en retard en tête), puis les prélèvements.
+    const aRegler = liste.filter((x) => !x.charge.automatique);
+    const auto = liste.filter((x) => x.charge.automatique);
+    const passe = etat.mois < moisActuel();
+    const titre = passe ? `Pas encore réglé en ${nomMoisCourt(etat.mois)}`
+      : (aRegler.length ? 'À payer et à venir' : 'À venir');
+    zoneEcheances.append(
+      h('section', { class: 'budget-jour budget-echeances' },
+        h('h3', { class: 'budget-jour-titre' },
+          h('span', {}, titre),
+          h('span', { class: 'budget-rec-nombre' }, String(liste.length))),
+        h('ul', { class: 'glisse-liste' }, [...aRegler, ...auto].map((x) => ligneAVenir(x, auj))))
+    );
+  }
+
+  function ligneAVenir({ charge: c, echeance }, auj) {
+    const cat = categorie(c.categorie);
+    const revenu = c.sens === 'revenu';
+    const retard = !c.automatique && echeance < auj;
+    let etatTexte;
+    if (c.automatique) etatTexte = `${revenu ? 'versé' : 'prélevé'} le ${jourMoisProche(echeance)}`;
+    else if (retard) etatTexte = `en retard · ${jourMoisProche(echeance)}`;
+    else if (echeance === auj) etatTexte = `${revenu ? 'à recevoir' : 'à payer'} aujourd’hui`;
+    else etatTexte = `${revenu ? 'à recevoir' : 'à payer'} le ${jourMoisProche(echeance)}`;
+    const details = [h('span', { class: retard ? 'budget-retard' : '' }, majuscule(etatTexte))];
+    if (c.paye_par) details.push(` · ${nomPayeur(c.paye_par, moi)}`);
+    const enfants = (c.enfants_ids || []).map(prenomEnfant).filter(Boolean);
+    if (enfants.length) details.push(` · 👶 ${listeNoms(enfants)}`);
+    const montant = euros(enCentimes(c.montant), revenu ? '+' : '');
+
+    // « ✓ Payé » : zone repérée au toucher (le bouton de la ligne
+    // ne peut pas contenir un autre bouton).
+    const bouton = c.automatique ? null
+      : h('span', { class: 'budget-payer', 'aria-hidden': 'true' }, revenu ? '✓\u00a0Reçu' : '✓\u00a0Payé');
+    let surBouton = false;
+
+    const li = ligneGlissable({
+      classe: `budget-ligne budget-avenir${revenu ? ' revenu' : ''}${c.automatique ? ' auto' : ''}`,
+      // Deux rangées : titre + montant, puis état + « ✓ Payé ».
+      contenu: [
+        h('span', { class: 'budget-ligne-icone', 'aria-hidden': 'true' }, cat.icone),
+        h('span', { class: 'budget-avenir-corps' },
+          h('span', { class: 'budget-ligne-titre' }, c.titre),
+          h('span', { class: 'budget-ligne-montant' }, montant),
+          h('span', { class: 'budget-ligne-details' }, details),
+          bouton),
+      ],
+      actions: [{ texte: 'Pas ce mois-ci', classe: 'supprimer', onclick: () => pasCeMoisCiAVenir(c, echeance) }],
+      onAppui: () => {
+        if (surBouton) payer(c, echeance);
+        else ouvrirEcheance(c, echeance);
+      },
+    });
+    li.addEventListener('pointerdown', (ev) => {
+      surBouton = !!(bouton && ev.target.closest && ev.target.closest('.budget-payer'));
+    }, true);
+    const avant = li.querySelector('.glisse-avant');
+    if (avant) {
+      avant.setAttribute('aria-label', `${c.titre}, ${montant}, ${etatTexte}. Toucher pour ouvrir.`);
+      if (bouton) {
+        // Au clavier : la touche P paie directement.
+        avant.addEventListener('keydown', (ev) => { if (ev.key === 'p' || ev.key === 'P') { ev.preventDefault(); payer(c, echeance); } });
+      }
+    }
+    return li;
+  }
+
+  /** « ✓ Payé » : un appui, au montant habituel. */
+  async function payer(c, echeance) {
+    const donnees = ligneEcheance(c, echeance);
+    noterEcheanceReglee(donnees);   // disparaît tout de suite de « À payer »
+    dessiner();
+    const { data, error } = await supabase.from('depenses').insert(donnees).select(COLONNES).single();
+    if (error) {
+      etat.echeancesReglees.lignes = etat.echeancesReglees.lignes
+        .filter((l) => !(l.charge_id === c.id && l.echeance === echeance));
+      dessiner();
+      message(`Impossible d’enregistrer : ${error.message}`, 'erreur');
+      return rechargerBientot();
+    }
+    memoriser(data);
+    dessiner();
+    message(`${c.sens === 'revenu' ? '✓ Reçu' : '✓ Payé'} : ${c.titre} · ${euros(enCentimes(data.montant))}`, 'succes');
+  }
+
+  async function pasCeMoisCiAVenir(c, echeance) {
+    if (!confirm(`« ${c.titre} » ne comptera pas en ${nomMoisCourt(moisDe(echeance))}.`)) return;
+    const donnees = { ...ligneEcheance(c, echeance), jour: echeance, ignoree: true };
+    noterEcheanceReglee(donnees);
+    dessiner();
+    const { error } = await supabase.from('depenses').insert(donnees);
+    if (error) {
+      message(`Impossible d’enregistrer : ${error.message}`, 'erreur');
+      return rechargerBientot();
+    }
+    message(`« ${c.titre} » retiré de ${nomMoisCourt(moisDe(echeance))}`, 'succes');
+  }
+
+  /** Écran de saisie pré-rempli pour cette échéance. */
+  function ouvrirEcheance(c, echeance) {
+    const ligneBase = ligneEcheance(c, echeance);
+    etat.brouillon = {
+      ...ligneBase,
+      // Prélèvement : la ligne garde la date du prélèvement.
+      jour: c.automatique ? echeance : ligneBase.jour,
+      sens: c.sens,
+      automatique: c.automatique,
+    };
+    etat.defilement = window.scrollY;
+    aller('budget/nouvelle');
   }
 
   // ---------- Filtres : Tout · 👶 Enfants · catégorie ✕ --------
@@ -895,7 +1121,7 @@ async function afficherMois(zone, contexte) {
     etat.mois = mois;
     dessiner();
     try {
-      await chargerMois(supabase, mois);
+      await Promise.all([chargerMois(supabase, mois), chargerEcheancesReglees(supabase, mois)]);
     } catch (e) {
       message(`Impossible de charger ce mois : ${e.message}`, 'erreur');
       return;
@@ -907,7 +1133,8 @@ async function afficherMois(zone, contexte) {
   async function toutCharger(avecEcheances) {
     if (avecEcheances) await mettreAJourEcheances(supabase);
     await Promise.all([chargerMois(supabase, etat.mois), chargerPlafonds(supabase),
-      chargerMembres(supabase), chargerEnfants(supabase)]);
+      chargerMembres(supabase), chargerEnfants(supabase),
+      chargerCharges(supabase), chargerEcheancesReglees(supabase, etat.mois)]);
   }
 
   let minuteur = null;
@@ -1016,19 +1243,23 @@ async function afficherSaisie(zone, contexte, id) {
 
   const brouillon = existante ? null : (etat.brouillon || {});
   etat.brouillon = null;
-  const estEcheance = !!(existante && existante.charge_id);
+  // Échéance d'un récurrent pas encore dans le budget (depuis la
+  // carte « À payer ») : écran pré-rempli, montant modifiable.
+  const echeanceNouvelle = !existante && brouillon.charge_id ? brouillon : null;
+  const estEcheance = !!((existante && existante.charge_id) || echeanceNouvelle);
+  const preRempli = existante || echeanceNouvelle;
 
   // Valeurs en cours de saisie
   let sens = existante ? existante.sens : (brouillon.sens || 'depense');
-  let saisie = existante ? versSaisie(enCentimes(existante.montant)) : '';
+  let saisie = preRempli ? versSaisie(enCentimes(preRempli.montant)) : '';
   let cat = existante
     ? existante.categorie
     : (categoriesDe(sens).some((c) => c.id === brouillon.categorie) ? brouillon.categorie : null);
   let jour = existante ? existante.jour : (dateValide(brouillon.jour) ? brouillon.jour : aujourdhui());
-  let payeur = existante ? existante.paye_par : lirePayeur(sens);
-  let enfants = existante ? [...(existante.enfants_ids || [])] : [];
-  let etape = existante ? 'details' : 'montant';
-  let montantVu = !!existante;   // le 2e temps a déjà été affiché
+  let payeur = preRempli ? preRempli.paye_par : lirePayeur(sens);
+  let enfants = preRempli ? [...(preRempli.enfants_ids || [])] : [];
+  let etape = preRempli ? 'details' : 'montant';
+  let montantVu = !!preRempli;   // le 2e temps a déjà été affiché
   let modifie = false;
 
   /** Centimes → texte du pavé (« 45,20 », « 300 »). */
@@ -1051,9 +1282,15 @@ async function afficherSaisie(zone, contexte, id) {
     boutonDepense, boutonRevenu);
 
   function dessinerEntete() {
-    titre.textContent = existante
-      ? (sens === 'revenu' ? 'Modifier le revenu' : 'Modifier la dépense')
-      : (sens === 'revenu' ? 'Nouveau revenu' : 'Nouvelle dépense');
+    if (echeanceNouvelle) {
+      titre.textContent = echeanceNouvelle.automatique
+        ? (sens === 'revenu' ? 'Versement prévu' : 'Prélèvement prévu')
+        : (sens === 'revenu' ? 'Revenu à recevoir' : 'Facture à payer');
+    } else {
+      titre.textContent = existante
+        ? (sens === 'revenu' ? 'Modifier le revenu' : 'Modifier la dépense')
+        : (sens === 'revenu' ? 'Nouveau revenu' : 'Nouvelle dépense');
+    }
     for (const [b, s] of [[boutonDepense, 'depense'], [boutonRevenu, 'revenu']]) {
       b.classList.toggle('actif', sens === s);
       b.setAttribute('aria-pressed', sens === s ? 'true' : 'false');
@@ -1286,7 +1523,7 @@ async function afficherSaisie(zone, contexte, id) {
     type: 'text', id: 'budget-note', maxlength: NOTE_MAX, autocomplete: 'off',
     autocapitalize: 'sentences', enterkeyhint: 'done', placeholder: 'Ex. : Delhaize, pharmacie…',
   });
-  champNote.value = existante ? existante.note || '' : '';
+  champNote.value = preRempli ? preRempli.note || '' : '';
   champNote.addEventListener('input', () => { modifie = true; });
   champNote.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); champNote.blur(); } });
 
@@ -1324,10 +1561,17 @@ async function afficherSaisie(zone, contexte, id) {
       h('span', { class: 'budget-montant-resume-modifier' }, 'Modifier'));
     boutonMontant.setAttribute('aria-label', `Montant ${euros(centimesSaisis())}. Modifier`);
 
-    const infoEcheance = estEcheance
-      ? h('p', { class: 'budget-info-echeance' },
-          `↻ Échéance du ${dateCourte(existante.echeance)} d’un récurrent${existante.cree_par ? '' : ' (ajoutée automatiquement)'}.`)
-      : null;
+    let infoEcheance = null;
+    if (echeanceNouvelle) {
+      infoEcheance = h('p', { class: 'budget-info-echeance' },
+        `↻ Échéance du ${dateCourte(echeanceNouvelle.echeance)} — `,
+        echeanceNouvelle.automatique
+          ? 'change le montant si celui de ce mois est différent\u00a0: il sera compté tel quel.'
+          : 'montant habituel proposé\u00a0: touche-le pour le changer.');
+    } else if (estEcheance) {
+      infoEcheance = h('p', { class: 'budget-info-echeance' },
+        `↻ Échéance du ${dateCourte(existante.echeance)} d’un récurrent${existante.cree_par ? '' : ' (ajoutée automatiquement)'}.`);
+    }
 
     dessinerCategoriesSaisie();
     dessinerDate();
@@ -1349,12 +1593,19 @@ async function afficherSaisie(zone, contexte, id) {
         zoneConcerne,
         h('label', { for: 'budget-note' }, 'Note', h('span', { class: 'budget-facultatif' }, ' (facultatif)')),
         champNote),
-      existante
+      preRempli
         ? h('button', { type: 'button', class: 'bouton discret large budget-supprimer', onclick: supprimerLigne },
             estEcheance ? '⏭️ Pas ce mois-ci' : (sens === 'revenu' ? '🗑️ Supprimer le revenu' : '🗑️ Supprimer la dépense'))
         : null
     ));
-    boutonPrincipal.textContent = existante ? 'Enregistrer' : 'Ajouter';
+    boutonPrincipal.textContent = texteBouton();
+  }
+  function texteBouton() {
+    if (echeanceNouvelle) {
+      if (echeanceNouvelle.automatique) return 'Enregistrer';
+      return sens === 'revenu' ? '✓ Reçu' : '✓ Payé';
+    }
+    return existante ? 'Enregistrer' : 'Ajouter';
   }
 
   // ---------- Enregistrer / annuler / supprimer ---------------
@@ -1388,7 +1639,11 @@ async function afficherSaisie(zone, contexte, id) {
       note: champNote.value.trim(),
       enfants_ids: sens === 'depense' ? enfants : [],
     };
-    if (!estEcheance) donnees.sens = sens;
+    if (!estEcheance || echeanceNouvelle) donnees.sens = sens;
+    if (echeanceNouvelle) {
+      donnees.charge_id = echeanceNouvelle.charge_id;
+      donnees.echeance = echeanceNouvelle.echeance;
+    }
 
     boutonPrincipal.disabled = true;
     boutonPrincipal.textContent = 'Enregistrement…';
@@ -1398,10 +1653,11 @@ async function afficherSaisie(zone, contexte, id) {
     const { data, error } = await requete.select(COLONNES).single();
     if (error) {
       boutonPrincipal.disabled = false;
-      boutonPrincipal.textContent = existante ? 'Enregistrer' : 'Ajouter';
+      boutonPrincipal.textContent = texteBouton();
       return message(`Impossible d’enregistrer : ${error.message}`, 'erreur');
     }
-    if (!existante) {
+    if (echeanceNouvelle) noterEcheanceReglee(data);
+    if (!existante && !echeanceNouvelle) {
       ecrirePayeur(sens, payeur);
       const cle = `${sens}:${cat}`;
       etat.frequences[cle] = (etat.frequences[cle] || 0) + 1;
@@ -1414,12 +1670,34 @@ async function afficherSaisie(zone, contexte, id) {
     }
     modifie = false;
     const quoi = data.sens === 'revenu' ? 'Revenu' : 'Dépense';
-    message(existante ? `${quoi} enregistré${data.sens === 'revenu' ? '' : 'e'} ✅`
-      : `${quoi} ajouté${data.sens === 'revenu' ? '' : 'e'} ✅ ${euros(c)}`, 'succes');
+    if (echeanceNouvelle) {
+      message(echeanceNouvelle.automatique
+        ? `Montant de ce mois enregistré ✅ ${euros(c)}`
+        : `${data.sens === 'revenu' ? '✓ Reçu' : '✓ Payé'} : ${echeanceNouvelle.note} · ${euros(c)}`, 'succes');
+    } else {
+      message(existante ? `${quoi} enregistré${data.sens === 'revenu' ? '' : 'e'} ✅`
+        : `${quoi} ajouté${data.sens === 'revenu' ? '' : 'e'} ✅ ${euros(c)}`, 'succes');
+    }
     quitter();
   }
 
   async function supprimerLigne() {
+    if (echeanceNouvelle) {
+      const t = echeanceNouvelle.note;
+      const mois = nomMoisCourt(moisDe(echeanceNouvelle.echeance));
+      if (!confirm(`« ${t} » ne comptera pas en ${mois}.`)) return;
+      const donnees = {
+        charge_id: echeanceNouvelle.charge_id, echeance: echeanceNouvelle.echeance, sens,
+        montant: Number(echeanceNouvelle.montant), categorie: echeanceNouvelle.categorie,
+        jour: echeanceNouvelle.echeance, note: t, ignoree: true,
+      };
+      const { error } = await supabase.from('depenses').insert(donnees);
+      if (error) return message(error.message, 'erreur');
+      noterEcheanceReglee(donnees);
+      modifie = false;
+      message(`« ${t} » retiré de ${mois}`, 'succes');
+      return quitter();
+    }
     const c = categorie(existante.categorie);
     if (estEcheance) {
       const t = existante.note || c.nom;
@@ -1650,10 +1928,10 @@ async function afficherRecurrents(zone, contexte) {
     if (c.paye_par) details.push(nomPayeur(c.paye_par, moi));
     const enfants = (c.enfants_ids || []).map(prenomEnfant).filter(Boolean);
     if (enfants.length) details.push(`👶 ${listeNoms(enfants)}`);
-    // Dates courtes : « 21 déc. » (l'année seulement si c'est dans
-    // plus de 11 mois ou déjà passé).
+    // Dates courtes : « 21 déc. » (l'année seulement si c'est à
+    // plus de 11 mois).
     const auj = aujourdhui();
-    const court = (texte) => (texte > ajouterJours(auj, 330) || texte < auj ? jourMois(texte) : jourMois(texte).replace(/ \d{4}$/, ''));
+    const court = jourMoisProche;
     if (prochaine && c.fin) details.push(`jusqu’au ${court(c.fin)}`);
 
     const montant = euros(enCentimes(c.montant), revenu ? '+' : '');
