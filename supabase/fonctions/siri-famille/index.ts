@@ -91,6 +91,10 @@ const DEBUTS_AGENDA = /^(?:(?:ajoute|rajoute|mets|note|crée)[rsz]?\s+(?:à|a|da
 // faite si ce mot est le prénom d'une personne ou d'un enfant du foyer.
 const CORRECTIONS_DICTEE: Record<string, string> = {
   sam: 'samedi',
+  'je dis': 'jeudi',
+  'je dit': 'jeudi',
+  'jeu di': 'jeudi',
+  'jeu dit': 'jeudi',
 };
 
 // Mots qui rendent une tâche importante (retirés du titre).
@@ -573,9 +577,10 @@ const PHRASES = {
   questionJour: 'Quel jour ?',
   questionJourHeure: 'Quel jour et à quelle heure ?',
   questionHeure: 'À quelle heure ? Ou toute la journée ?',
-  jourIncompris: 'Je n’ai pas compris le jour. Rien n’a été ajouté. Réessaie, par exemple : dentiste mardi à 14 h 30.',
   datePassee: 'Cette date est déjà passée. Rien n’a été ajouté.',
-  heureIncomprise: 'Je n’ai pas compris l’heure. Rien n’a été ajouté. Réessaie, par exemple : dentiste mardi à 14 h 30.',
+  // Réponse à la question non comprise : Siri répète ce qu'il a entendu.
+  reponseIncomprise: (manque: 'jour' | 'heure', entendu: string) =>
+    `Je n’ai pas compris ${manque === 'jour' ? 'le jour' : 'l’heure'} dans « ${entendu.trim().replace(/[.!?…]+$/, '').slice(0, 60)} ». Rien n’a été ajouté.`,
   invalide: 'Je n’ai pas pu l’ajouter. Rien n’a été ajouté.',
   action: 'Ce raccourci est mal réglé : l’action est inconnue.',
   panne: 'L’app est momentanément indisponible. Rien n’a été ajouté, réessaie dans un instant.',
@@ -734,7 +739,7 @@ Deno.serve(async (demande) => {
     const resultat = completerEvenement(ev, texte, heure, ctx);
     if (resultat !== 'ok') {
       return repondre(demande, 400, resultat === 'passee' ? PHRASES.datePassee
-        : resultat === 'jour' ? PHRASES.jourIncompris : PHRASES.heureIncomprise);
+        : PHRASES.reponseIncomprise(resultat, heure));
     }
   }
   const r = await base('siri_ajouter_evenement', {
