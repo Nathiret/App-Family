@@ -270,7 +270,7 @@ a.bouton { text-decoration: none; }
   gap: 0.5rem;
   margin: 0 -1rem calc(-2rem - var(--bas));
   padding: 0.6rem 1rem calc(0.6rem + var(--bas));
-  background: rgba(244, 239, 232, 0.94);
+  background: var(--fond-voile);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-top: 1px solid var(--greige);

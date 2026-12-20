@@ -3,24 +3,37 @@
    =============================================================
    Pour changer une couleur, modifie seulement les valeurs
    ci-dessous (section « Couleurs »). Tout le reste suit.
+   Nouvelle direction artistique (refonte, étape R2) : beige chaud,
+   cartes crème, accent brun.
    ============================================================= */
 
 :root {
   /* Couleurs */
-  --fond: #F4EFE8;          /* beige clair (fond de page)       */
-  --surface: #FBF9F5;       /* cartes                            */
-  --greige: #D6CFC5;        /* bordures, séparations             */
-  --greige-moyen: #B5ACA0;  /* éléments secondaires              */
-  --greige-fonce: #7D746A;  /* textes secondaires                */
-  --texte: #3B3731;         /* texte principal                   */
-  --accent: #7A6B5B;        /* boutons principaux (taupe)        */
-  --accent-doux: #E9E1D5;   /* survol, élément actif du menu     */
-  --erreur: #A4473B;
+  --fond: #F6EFE7;          /* fond des écrans et des sections    */
+  --fond-entete: #FCF9F5;   /* en-tête, menu, tableau de bord     */
+  --fond-voile: rgba(246, 239, 231, 0.94);  /* barres collées en bas (flou) */
+  --surface: #FFFDFA;       /* cartes                             */
+  --greige: #EADFD3;        /* bordures, séparations              */
+  --greige-moyen: #BFAE9F;  /* éléments secondaires               */
+  --greige-fonce: #7D6E62;  /* textes secondaires                 */
+  --texte: #2E2621;         /* texte principal                    */
+  --accent: #7A5E4C;        /* boutons principaux (brun)          */
+  --accent-doux: #F1E7DC;   /* appui, élément actif du menu       */
+  --erreur: #B23E31;
   --succes: #5E7A55;
+  --pastille: #E0533D;      /* pastille rouge (cloche)            */
+
+  /* Pilules de résumé (tableau de bord) */
+  --pilule-orange-fond: #FCE7D4;
+  --pilule-orange-bord: #F1CDAE;
+  --pilule-orange-texte: #8A481A;
+  --pilule-verte-fond: #E4EFDC;
+  --pilule-verte-bord: #C8DCBC;
+  --pilule-verte-texte: #3B6131;
 
   /* Formes */
-  --rayon: 16px;
-  --ombre: 0 1px 3px rgba(59, 55, 49, 0.08), 0 4px 14px rgba(59, 55, 49, 0.05);
+  --rayon: 20px;
+  --ombre: 0 2px 10px rgba(90, 60, 40, 0.06);
 
   /* Zones de sécurité de l'iPhone (encoche, barre du bas) */
   --haut: env(safe-area-inset-top, 0px);
@@ -100,7 +113,7 @@ input:focus, select:focus, textarea:focus {
   gap: 0.5rem;
   min-height: 52px;
   padding: 0.7rem 1.2rem;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid var(--greige-moyen);
   background: var(--surface);
   color: var(--texte);
@@ -137,7 +150,7 @@ input:focus, select:focus, textarea:focus {
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; gap: 0.4rem;
   padding: calc(0.4rem + var(--haut)) 0.6rem 0.4rem;
-  background: rgba(244, 239, 232, 0.94);
+  background: rgba(252, 249, 245, 0.94);   /* = --fond-entete */
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--greige);
@@ -154,7 +167,7 @@ input:focus, select:focus, textarea:focus {
 /* ---------- Menu latéral (tiroir) ---------- */
 .voile {
   position: fixed; inset: 0; z-index: 20;
-  background: rgba(59, 55, 49, 0.35);
+  background: rgba(46, 38, 33, 0.35);
   opacity: 0; pointer-events: none;
   transition: opacity 0.2s;
 }
@@ -320,7 +333,7 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
   cursor: pointer;
 }
 .compteur-bouton:active { background: var(--accent-doux); }
-.compteur-bouton:disabled { color: var(--greige); cursor: default; }
+.compteur-bouton:disabled { color: var(--greige-moyen); opacity: 0.55; cursor: default; }
 .compteur-valeur {
   min-width: 2.2rem;
   text-align: center;
