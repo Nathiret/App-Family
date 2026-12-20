@@ -42,6 +42,12 @@
 //   - Le contenu de l'alerte est chiffré pour le téléphone
 //     (norme Web Push : RFC 8291 et RFC 8292).
 //
+//  Depuis R6 (script 10-notifications.sql), chaque alerte porte aussi :
+//   - id    : numéro de la notification dans l'historique (page 🔔) ;
+//             toucher l'alerte la marque lue ;
+//   - badge : nombre de notifications nouvelles, affiché sur l'icône
+//             de l'app (iPhone : réglage « Pastilles »).
+//
 //  Si un téléphone ne répond pas (panne passagère) et qu'aucun
 //  autre appareil de la personne n'a reçu l'alerte, elle est remise
 //  en attente : nouvel essai au passage suivant (15 min plus tard),
@@ -176,7 +182,10 @@ type Ligne = {
   user_id: string; cle: string;
   endpoint: string; cle_p256dh: string; cle_auth: string;
   titre: string; texte: string | null; lien: string; groupe: string; ttl: number;
+  notification_id: string | null; badge: number | null;
 };
+
+const NUMERO_VALIDE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Résultat d'un envoi vers un appareil.
 type Issue = 'recue' | 'expiree' | 'refusee' | 'passagere';
@@ -193,6 +202,8 @@ async function envoyer(l: Ligne, cles: ClesVapid, memoire: Map<string, Promise<s
     texte: String(l.texte ?? '').slice(0, 1000),
     lien: typeof l.lien === 'string' && l.lien.startsWith('#/') ? l.lien : '#/',
     groupe: String(l.groupe ?? '').slice(0, 100),
+    id: typeof l.notification_id === 'string' && NUMERO_VALIDE.test(l.notification_id) ? l.notification_id : '',
+    badge: Number.isInteger(l.badge) ? Math.max(0, Math.min(Number(l.badge), 999)) : null,
   };
   const ttl = Math.max(60, Math.min(Number(l.ttl) || 3600, 86400));
   try {

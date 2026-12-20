@@ -12,6 +12,7 @@ import { h, vider, message, icone } from './ui.js';
 import { avatar, chargerFamille } from './avatar.js';
 import { sessionActuelle, seConnecter, seDeconnecter, chargerMembre, surChangementConnexion } from './auth.js';
 import { chargerModules, listeModules, construireMenu, demarrerNavigation, allerA } from './navigation.js';
+import { demarrerNotifications, ecouterProgrammeDeFond, fermerNotifications } from './notifications.js';
 
 const racine = document.getElementById('app');
 
@@ -114,7 +115,8 @@ function afficherApplication(utilisateur, membre) {
 
   const titre = h('h1', { class: 'titre-ecran' }, '');
   const menu = h('nav', { class: 'menu', 'aria-label': 'Menu principal' });
-  const voile = h('div', { class: 'voile', onclick: fermerMenu });
+  // Voile derrière le menu (gauche) et le panneau 🔔 (droite) : le toucher ferme les deux.
+  const voile = h('div', { class: 'voile', onclick: () => { fermerMenu(); fermerNotifications(); } });
   // Menu latéral : bloc famille (→ tableau de bord) en haut, modules au milieu,
   // carte « Mon compte » en bas (pas de bouton Se déconnecter ici : il est dans Mon compte).
   const prenom = membre.prenom_affiche || utilisateur.email || '';
@@ -149,6 +151,7 @@ function afficherApplication(utilisateur, membre) {
   );
 
   function ouvrirMenu() {
+    fermerNotifications();
     document.body.classList.add('menu-ouvert');
     tiroir.setAttribute('aria-hidden', 'false');
   }
@@ -158,6 +161,8 @@ function afficherApplication(utilisateur, membre) {
   }
 
   // En-tête : ☰ + 🏠 à gauche, titre (avec l'icône du module) au centre, cloche à droite.
+  // La cloche ouvre le panneau des notifications (core/notifications.js), avec sa pastille rouge.
+  const cloche = h('button', { type: 'button', class: 'entete-bouton', 'aria-label': 'Notifications' }, icone('cloche'));
   const entete = h('header', { class: 'entete' },
     h('div', { class: 'entete-gauche' },
       h('button', { class: 'entete-bouton', 'aria-label': 'Ouvrir le menu', onclick: ouvrirMenu }, icone('menu')),
@@ -165,8 +170,7 @@ function afficherApplication(utilisateur, membre) {
     ),
     titre,
     h('div', { class: 'entete-droite' },
-      // Provisoire : la cloche ouvre les réglages d'alertes (la page Notifications viendra plus tard).
-      h('a', { class: 'entete-bouton', href: '#/compte/alertes', 'aria-label': 'Alertes' }, icone('cloche'))
+      cloche
     )
   );
   const ecran = h('main', { class: 'ecran', id: 'ecran' });
@@ -175,6 +179,7 @@ function afficherApplication(utilisateur, membre) {
   construireMenu(menu, fermerMenu);
   majAvatarMenu();
   document.addEventListener('avatars-changes', majAvatarMenu);
+  demarrerNotifications({ client: supabase, userId: utilisateur.id, cloche, racine });
 
   // Ce que chaque module reçoit pour travailler :
   const contexte = {
@@ -205,6 +210,8 @@ surChangementConnexion((evenement) => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
     .catch((e) => console.error('Alertes : sw.js non enregistré', e));
+  // Alerte touchée : le programme de fond demande d'ouvrir une page.
+  ecouterProgrammeDeFond();
 }
 
 demarrer();

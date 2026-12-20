@@ -23,6 +23,7 @@ export const MODULES_ACTIFS = [
   'maison',
   'budget',
   'compte',
+  'notifications',   // adresse des alertes touchées (pas dans le menu, voir la cloche 🔔)
 ];
 
 // =============================================================

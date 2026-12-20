@@ -93,7 +93,8 @@ export function construireMenu(zoneMenu, fermerMenu) {
 
   // Le tableau de bord et Mon compte ont leur place à part (haut et bas du menu).
   for (const m of modules) {
-    if (m.id === 'accueil' || m.id === 'compte' || m.groupe) continue;
+    // (Un module avec « menu: false », ex. Notifications, n'y figure pas.)
+    if (m.id === 'accueil' || m.id === 'compte' || m.groupe || m.menu === false) continue;
     zoneMenu.append(lien(m, false));
     // Les modules du groupe, en retrait juste en dessous.
     for (const enfant of modules.filter((x) => x.groupe === m.id)) zoneMenu.append(lien(enfant, true));

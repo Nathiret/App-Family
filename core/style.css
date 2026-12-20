@@ -407,3 +407,128 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Notifications 🔔 (core/notifications.js, refonte R6) ---------- */
+/* Pastille rouge sur la cloche : nombre de notifications nouvelles */
+.entete-bouton.cloche { position: relative; }
+.cloche-pastille {
+  position: absolute; top: 4px; right: 3px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px;
+  background: var(--pastille); color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--fond-entete);
+  pointer-events: none;
+}
+.cloche-pastille[hidden] { display: none; }
+
+/* Panneau qui glisse depuis la droite (le menu ☰ vient de la gauche) */
+body.notif-ouvert .voile { opacity: 1; pointer-events: auto; }
+.panneau-notif {
+  position: fixed; top: 0; bottom: 0; right: 0; z-index: 30;
+  width: min(90vw, 420px);
+  display: flex; flex-direction: column;
+  padding-top: var(--haut);
+  background: var(--fond);
+  border-left: 1px solid var(--greige);
+  box-shadow: -6px 0 24px rgba(90, 60, 40, 0.08);
+  transform: translateX(104%);
+  transition: transform 0.22s ease;
+  touch-action: pan-y;
+}
+.panneau-notif.glisse { transition: none; }
+body.notif-ouvert .panneau-notif { transform: translateX(0); }
+
+.notif-entete {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 56px;
+  padding: 0 0.5rem 0 1.1rem;
+  background: var(--fond-entete);
+  border-bottom: 1px solid var(--greige);
+}
+.notif-titre-panneau { margin: 0; font-size: 18px; font-weight: 600; }
+.notif-fermer {
+  width: 44px; height: 44px; border: none; border-radius: 12px;
+  background: transparent; color: var(--greige-fonce);
+  font: inherit; font-size: 1.2rem; cursor: pointer;
+}
+.notif-fermer:active { background: var(--accent-doux); }
+
+.notif-barre {
+  display: flex; justify-content: flex-end;
+  min-height: 12px;
+  padding: 0.55rem 0.9rem 0;
+}
+.notif-tout-lire {
+  border: none; background: transparent; padding: 0.35rem 0.3rem;
+  color: var(--accent); font: inherit; font-size: 0.95rem; font-weight: 600;
+  white-space: nowrap; cursor: pointer;
+}
+.notif-tout-lire[hidden] { display: none; }
+.notif-tout-lire:active { opacity: 0.6; }
+
+.notif-contenu {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 0.2rem 0.9rem calc(1.4rem + var(--bas));
+}
+.notif-chargement { text-align: center; color: var(--greige-fonce); padding: 2.5rem 1rem; }
+
+/* Un bloc par jour (titre au style des sections) */
+.notif-jour { margin-bottom: 1.1rem; }
+.notif-jour-titre {
+  margin: 0 0.4rem 0.5rem;
+  font-size: 0.76rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--titre-section);
+}
+
+/* Une notification : icône | titre + texte | heure + point */
+.notif-ligne .glisse-avant { align-items: flex-start; gap: 0.75rem; padding: 0.7rem 0.9rem; min-height: 60px; }
+.notif-icone {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--fond); border: 1px solid var(--greige);
+  font-size: 1.15rem; line-height: 1;
+}
+.notif-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.notif-titre {
+  font-weight: 400; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.notif-texte {
+  font-size: 0.86rem; line-height: 1.35; color: var(--greige-fonce);
+  white-space: pre-line;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.notif-droite { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem; padding-top: 0.1rem; }
+.notif-heure { font-size: 0.8rem; color: var(--greige-fonce); font-variant-numeric: tabular-nums; }
+.notif-point { width: 9px; height: 9px; border-radius: 50%; background: var(--pastille); }
+.notif-non-lue .notif-titre { font-weight: 700; }
+.notif-non-lue .notif-texte { color: var(--texte); }
+
+/* Aucune notification */
+.notif-vide { text-align: center; padding: 2.6rem 1rem 1.6rem; color: var(--greige-fonce); }
+.notif-vide-icone {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--surface); border: 1px solid var(--greige);
+  color: var(--greige-moyen); margin-bottom: 0.8rem;
+}
+.notif-vide-titre { font-weight: 600; color: var(--texte); margin-bottom: 0.3rem; }
+
+/* Lien vers les réglages, en bas */
+.notif-reglages {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 52px; margin-top: 0.4rem;
+  padding: 0.4rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon-liste);
+  color: var(--texte); text-decoration: none; font-weight: 500;
+}
+.notif-reglages svg { color: var(--fleche); }
+.notif-reglages:active { background: var(--accent-doux); }
