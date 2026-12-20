@@ -16,3 +16,6 @@ html[data-module="accueil"] body { background: var(--fond-entete); }
   position: absolute; left: 140px; top: 318px; width: 110px;
   display: flex; justify-content: center; align-items: flex-end;
 }
+
+/* Lien discret « Ajouter la météo » (pas encore de ville choisie) */
+.tb-meteo a { color: var(--accent); text-decoration: none; }

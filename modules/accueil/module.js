@@ -223,7 +223,12 @@ export default {
         });
       }).catch((e) => console.error('Tableau de bord : personnes indisponibles', e));
       meteoDuFoyer(supabase, membre.foyer_id)
-        .then((texte) => { meteo.textContent = texte || ''; })
+        .then((texte) => {
+          vider(meteo);
+          // Pas encore de ville : petit lien vers Mon compte › Ville de la météo.
+          meteo.append(texte || h('a', { href: '#/compte/meteo' }, 'Ajouter la météo'));
+          plan.ajuster();   // la ligne de la date peut avoir changé de hauteur
+        })
         .catch((e) => console.warn('Tableau de bord : météo indisponible', e));
     }
     rafraichir();

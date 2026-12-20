@@ -19,7 +19,7 @@ import { h, vider } from './ui.js';
 import { dessinModule } from './navigation.js';
 
 export const LARGEUR_PLAN = 390;
-export const HAUTEUR_PLAN = 660;
+export const HAUTEUR_PLAN = 668;   // jusqu'au bas de la pilule de la bulle du bas
 const CENTRE = { x: 195, y: 262 };
 // Petits points décoratifs : [x, y, rayon]
 const POINTS = [[40, 120, 4], [352, 110, 3], [24, 440, 3], [370, 450, 4], [318, 610, 3], [70, 610, 3], [262, 30, 3]];
@@ -97,21 +97,48 @@ export function planRadial({ bulles, centre, modules }) {
 
   const element = h('div', { class: 'rd-plan' }, interieur);
 
-  // Plan réduit sur un écran plus étroit que 390 px.
+  // Le plan est réduit pour tenir sur l'écran, en largeur ET en
+  // hauteur : la page ne défile pas. Il occupe toute la largeur
+  // (le décor peut déborder sur les côtés sans être coupé net).
+  const ECHELLE_MIN = 0.6;   // en dessous (très petit écran), la page défile
   function ajuster() {
-    const largeur = element.parentElement ? element.parentElement.clientWidth : LARGEUR_PLAN;
-    const e = Math.min(1, largeur / LARGEUR_PLAN);
+    if (!element.isConnected) return;
+    const largeur = element.parentElement.clientWidth || LARGEUR_PLAN;
+    const ecran = element.closest('.ecran');
+    const marqeBas = ecran ? parseFloat(getComputedStyle(ecran).paddingBottom) || 0 : 0;
+    const haut = element.getBoundingClientRect().top + window.scrollY;
+    const hauteurDispo = window.innerHeight - haut - marqeBas;
+    const e = Math.max(ECHELLE_MIN, Math.min(1, largeur / LARGEUR_PLAN, hauteurDispo / HAUTEUR_PLAN));
     interieur.style.transform = e < 1 ? `scale(${e})` : '';
-    element.style.width = `${Math.round(LARGEUR_PLAN * e)}px`;
-    element.style.height = `${Math.round(HAUTEUR_PLAN * e)}px`;
+    interieur.style.left = `${Math.round((largeur - LARGEUR_PLAN * e) / 2)}px`;
+    element.style.height = `${Math.floor(HAUTEUR_PLAN * e)}px`;
   }
   function auRedimensionnement() {
     if (!element.isConnected) return arreter();
     ajuster();
   }
-  function arreter() { window.removeEventListener('resize', auRedimensionnement); }
+  // Recalcul quand la largeur de la page change (rotation, fenêtre,
+  // ou feuille de style chargée après coup) et quand la fenêtre change.
+  let largeurConnue = -1;
+  const observateur = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(() => {
+      if (!element.isConnected) return arreter();
+      const l = element.parentElement ? element.parentElement.clientWidth : 0;
+      if (l !== largeurConnue) { largeurConnue = l; ajuster(); }
+    })
+    : null;
+  function arreter() {
+    window.removeEventListener('resize', auRedimensionnement);
+    if (observateur) observateur.disconnect();
+  }
   window.addEventListener('resize', auRedimensionnement);
-  requestAnimationFrame(ajuster);
+  requestAnimationFrame(() => {
+    if (observateur && element.parentElement) observateur.observe(element.parentElement);
+    ajuster();
+  });
+  // La feuille de style des pages radiales change les marges : on recalcule une fois chargée.
+  const feuille = document.querySelector('link[data-style="radial"]');
+  if (feuille) feuille.addEventListener('load', ajuster, { once: true });
 
   /** Contours : { id: 1 | 2 | 3 } (fin, épais, doublé). Bulles actives seulement. */
   function contours(niveaux) {
