@@ -607,3 +607,52 @@ a.bouton { text-decoration: none; }
   border-top: 1px solid var(--greige);
 }
 .cal-barre-bas .bouton { min-height: 48px; }
+
+
+/* ---------- Aperçu d'un événement (R5) ---------- */
+.cal-apercu-haut { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.7rem; }
+.cal-apercu-haut .cal-retour { margin: 0; }
+.cal-apercu-modifier { padding: 0.3rem 0 0.3rem 1rem; font-size: 1rem; font-weight: 600;
+  color: var(--accent); text-decoration: none; }
+.cal-apercu-modifier:active { opacity: 0.6; }
+.cal-apercu-entete { display: flex; align-items: center; gap: 0.9rem; margin: 0 0 1rem 0.1rem; }
+.cal-apercu-rond { flex: none; width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; font-size: 2rem;
+  background: var(--surface); border: 3px solid #D8C1AA; box-shadow: 0 4px 14px rgba(90, 60, 40, 0.10); }
+.cal-apercu-titre { display: block; font-size: 1.5rem; font-weight: 700; line-height: 1.2;
+  margin-bottom: 0.35rem; overflow-wrap: anywhere; }
+.cal-pilule { display: inline-block; font-size: 0.78rem; line-height: 1; padding: 0.32rem 0.65rem;
+  border-radius: 999px; border: 1px solid #E5D7C9; background: #FBF7F2; color: #6B5E54; }
+.cal-apercu-carte { padding: 0.9rem 1rem; margin-bottom: 0.75rem; }
+.cal-apercu-date { font-size: 1.2rem; font-weight: 600; }
+.cal-apercu-heures { font-size: 1.05rem; color: #5E5148; margin-top: 0.15rem; }
+.cal-apercu-lignes { padding: 0; overflow: hidden; }
+.cal-apercu-ligne { display: flex; align-items: center; gap: 0.75rem; min-height: 52px; padding: 0.4rem 0.9rem; }
+.cal-apercu-ligne + .cal-apercu-ligne { border-top: 1px solid var(--separateur); }
+.cal-apercu-icone { flex: none; width: 26px; text-align: center; font-size: 1.2rem; }
+.cal-apercu-texte { flex: 1; min-width: 0; }
+.cal-apercu-nom { display: block; font-size: 0.85rem; color: var(--greige-fonce); }
+.cal-apercu-valeur { display: block; font-size: 1.03rem; overflow-wrap: anywhere; }
+.cal-apercu-lieu { margin: 0.1rem 0 0.8rem; }
+.cal-apercu-notes { white-space: pre-wrap; margin-top: 0.1rem; }
+.cal-apercu-boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.cal-apercu-bouton { display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 50px; border-radius: 16px; font-weight: 600; text-decoration: none; margin-top: 0; }
+
+/* ---------- Propositions de lieu (R5) ---------- */
+.cal-propositions[hidden] { display: none; }
+.cal-propositions { margin-top: 0.5rem; background: var(--surface); border: 1px solid var(--greige);
+  border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px rgba(90, 60, 40, 0.16); }
+.cal-proposition-section { margin: 0.65rem 0.9rem 0.2rem; font-size: 0.76rem; font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--titre-section); }
+.cal-proposition { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 56px;
+  padding: 0.4rem 0.9rem; border: 0; border-top: 1px solid var(--separateur); background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cal-proposition-section + .cal-proposition { border-top: 0; }
+.cal-proposition:active { background: var(--accent-doux); }
+.cal-proposition-icone { flex: none; width: 24px; text-align: center; }
+.cal-proposition-texte { flex: 1; min-width: 0; }
+.cal-proposition-titre { display: block; font-size: 1.03rem; overflow-wrap: anywhere; }
+.cal-proposition-detail { display: block; font-size: 0.85rem; color: var(--greige-fonce); overflow-wrap: anywhere; }
+.cal-proposition-attribution { padding: 0.25rem 0.8rem 0.5rem; text-align: right; font-size: 0.72rem; color: var(--greige-fonce); }
+.cal-note-lieu { margin: 0.5rem 0.1rem 0.6rem; line-height: 1.35; }

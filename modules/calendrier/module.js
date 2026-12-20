@@ -19,9 +19,11 @@
 //  Écrans, selon l'adresse :
 //    #/calendrier                       l'agenda
 //    #/calendrier/nouveau[/<date>]      ajouter un événement
-//    #/calendrier/<id>[/<date>]         modifier un événement
+//    #/calendrier/<id>[/<date>]         aperçu d'un événement (lecture
+//                                       seule, avec Waze / Plans)
 //                                       (<date> = la fois touchée,
 //                                       pour un événement répété)
+//    #/calendrier/<id>/modifier[/<date>]  modifier un événement
 //
 //  Base de données : tables « evenements » et « enfants »
 //  (script supabase/05-calendrier.sql). Les prénoms des enfants
@@ -65,6 +67,36 @@ const REPETITIONS = [
   { id: 'mois', nom: 'Chaque mois', court: 'chaque mois' },
   { id: 'annee', nom: 'Chaque année', court: 'chaque année' },
 ];
+
+// Textes du rappel (les mêmes choix que dans le formulaire).
+const TEXTES_RAPPEL = { '15min': '15 minutes avant', '1h': '1 heure avant', veille: 'La veille au soir' };
+
+// Recherche d'adresses (Photon, basé sur OpenStreetMap) : les résultats
+// proches de Lasne passent en premier, puis la Belgique avant le reste.
+const ADRESSES_URL = 'https://photon.komoot.io/api/';
+const ADRESSES_CENTRE = { lat: 50.6667, lon: 4.4833 };
+const ADRESSES_MIN_LETTRES = 3;
+
+/** Ce qu'on donne à Waze / Plans : l'adresse seule si le lieu est « Nom · adresse ». */
+function adressePourCarte(lieu) {
+  const morceaux = String(lieu || '').split(' · ');
+  return morceaux[morceaux.length - 1].trim();
+}
+const lienWaze = (lieu) => `https://waze.com/ul?q=${encodeURIComponent(adressePourCarte(lieu))}&navigate=yes`;
+const lienPlans = (lieu) => `https://maps.apple.com/?q=${encodeURIComponent(adressePourCarte(lieu))}`;
+
+/** Résultat Photon → { titre, detail, valeur } (ou null s'il n'y a rien d'utile). */
+function lireAdresse(f) {
+  const p = (f && f.properties) || {};
+  const rue = [p.street || (p.type === 'street' ? p.name : ''), p.housenumber].filter(Boolean).join(' ');
+  const ville = [p.postcode, p.city || p.town || p.village || p.locality || p.county].filter(Boolean).join(' ');
+  const adresse = [rue, ville].filter(Boolean).join(', ');
+  const nom = p.name && p.name !== p.street && p.type !== 'street' ? p.name : '';
+  if (!nom && !adresse) return null;
+  const titre = nom || rue || ville;
+  const detail = nom ? adresse : ville;
+  return { titre, detail, valeur: nom && adresse ? `${nom} · ${adresse}` : (nom || adresse), pays: p.countrycode || '' };
+}
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const JOURS_LETTRES = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -318,6 +350,7 @@ const etat = {
   membres: [],           // [{ user_id, prenom_affiche }]
   enfants: [],           // [{ id, prenom, naissance, ordre }]
   defilement: 0,
+  abonne: false,         // l'iPhone lit déjà le calendrier (lien « Ouvrir le Calendrier »)
 };
 let nettoyagePrecedent = null;
 
@@ -405,9 +438,10 @@ export default {
   async afficher(zone, contexte) {
     chargerStyle();
     if (nettoyagePrecedent) nettoyagePrecedent();
-    const [, premier, second] = location.hash.replace(/^#\/?/, '').split('/');
+    const [, premier, second, troisieme] = location.hash.replace(/^#\/?/, '').split('/');
     if (premier === 'nouveau') return afficherFormulaire(zone, contexte, null, dateValide(second) ? second : null);
-    if (premier) return afficherFormulaire(zone, contexte, premier, dateValide(second) ? second : null);
+    if (premier && second === 'modifier') return afficherFormulaire(zone, contexte, premier, dateValide(troisieme) ? troisieme : null);
+    if (premier) return afficherApercu(zone, contexte, premier, dateValide(second) ? second : null);
     return afficherAgenda(zone, contexte);
   },
 };
@@ -471,11 +505,27 @@ async function afficherAgenda(zone, contexte) {
 
   const zoneListe = h('div', { class: 'cal-agenda' });
   const zoneBas = h('div', {});
-  // Lien vers l'abonnement Apple Calendrier (page dans « Mon compte »).
-  const lienIphone = h('a', {
-    class: 'cal-lien-iphone', href: '#/compte/calendrier-iphone/agenda',
-    onclick: () => { etat.defilement = window.scrollY; },
-  }, '📲 Afficher dans le Calendrier de l’iPhone');
+  // Lien iPhone : abonné (l'iPhone a déjà lu le calendrier) → ouvre
+  // l'app Calendrier de l'iPhone ; sinon → page d'abonnement (Mon compte).
+  const lienIphone = h('a', { class: 'cal-lien-iphone' });
+  function dessinerLienIphone() {
+    if (etat.abonne) {
+      lienIphone.href = 'calshow://';
+      lienIphone.onclick = null;
+      lienIphone.textContent = '📲 Ouvrir le Calendrier de l’iPhone';
+    } else {
+      lienIphone.href = '#/compte/calendrier-iphone/agenda';
+      lienIphone.onclick = () => { etat.defilement = window.scrollY; };
+      lienIphone.textContent = '📲 S’abonner au Calendrier de l’iPhone';
+    }
+  }
+  dessinerLienIphone();
+  supabase.from('flux_calendrier').select('dernier_acces').eq('user_id', moi).maybeSingle()
+    .then(({ data }) => {
+      const abonne = Boolean(data && data.dernier_acces);
+      if (abonne !== etat.abonne) { etat.abonne = abonne; dessinerLienIphone(); }
+    })
+    .catch(() => { /* on garde le lien d'abonnement */ });
   zone.append(haut, mois, zoneListe, zoneBas, lienIphone);
 
   /** Événements de la vue choisie (mes = les miens + ceux à deux). */
@@ -823,6 +873,114 @@ async function afficherAgenda(zone, contexte) {
   window.addEventListener('hashchange', nettoyer);
   nettoyagePrecedent = nettoyer;
 }
+
+
+// =============================================================
+//  ÉCRAN 2 — L'APERÇU D'UN ÉVÉNEMENT (lecture seule)
+// =============================================================
+//  Ouvert depuis l'agenda et depuis les alertes. « Modifier » ouvre
+//  le formulaire ; « Waze » et « Plans » ouvrent l'itinéraire vers le lieu.
+async function afficherApercu(zone, contexte, id, dateTouchee) {
+  const { supabase } = contexte;
+  const moi = contexte.utilisateur.id;
+
+  let ev = etat.evenements.find((e) => e.id === id) || null;
+  if (!ev) {
+    const { data } = await supabase.from('evenements').select(COLONNES).eq('id', id).maybeSingle();
+    ev = data || null;
+  }
+  if (!ev) {
+    zone.append(
+      h('div', { class: 'carte' },
+        h('p', {}, 'Cet événement n’existe plus (il a peut-être été supprimé sur l’autre téléphone).'),
+        h('a', { class: 'bouton large', href: '#/calendrier' }, '‹ Retour au calendrier')));
+    return;
+  }
+  const attentes = [];
+  if (!etat.membres.length) attentes.push(chargerMembres(supabase));
+  if (!etat.enfants.length) attentes.push(chargerEnfants(supabase));
+  try { await Promise.all(attentes); } catch (e) { console.warn('Calendrier : membres ou enfants indisponibles', e); }
+
+  const cat = categorie(ev.categorie);
+  // La fois touchée (événement répété) ; sinon la première.
+  const debut = dateTouchee && ev.repetition ? dateTouchee : ev.date_debut;
+  const fin = ajouterJours(debut, ecartJours(ev.date_debut, ev.date_fin || ev.date_debut));
+  const plusieursJours = fin !== debut;
+
+  // ---------- Quand -------------------------------------------
+  const titreQuand = plusieursJours
+    ? `Du ${dateLongue(debut)} au ${dateLongue(fin)}`
+    : majuscule(dateLongue(debut));
+  let heures;
+  if (ev.journee_entiere) {
+    heures = plusieursJours ? `Journée entière · ${ecartJours(debut, fin) + 1} jours` : 'Journée entière';
+  } else {
+    const hd = heureCourte(ev.heure_debut);
+    const hf = heureCourte(ev.heure_fin);
+    heures = hf ? `${hd} ${plusieursJours ? '→' : '–'} ${hf}` : hd;
+  }
+
+  // ---------- Lignes d'infos ----------------------------------
+  const lignes = [];
+  const ligne = (icone, nom, valeur) => lignes.push(
+    h('div', { class: 'cal-apercu-ligne' },
+      h('span', { class: 'cal-apercu-icone', 'aria-hidden': 'true' }, icone),
+      h('span', { class: 'cal-apercu-texte' },
+        h('span', { class: 'cal-apercu-nom' }, nom),
+        h('span', { class: 'cal-apercu-valeur' }, valeur))));
+
+  ligne('👤', 'Pour', nomPersonne(ev.pour_qui, moi));
+  const noms = cat.enfants ? nomsEnfants(ev.enfants_ids) : [];
+  if (noms.length) ligne('👶', 'Concerne', texteNoms(noms));
+  if (ev.categorie === 'anniversaire' && ev.annee_naissance) {
+    const age = Number(debut.slice(0, 4)) - ev.annee_naissance;
+    if (age > 0) ligne('🎂', 'Âge', ageTexte(age));
+  }
+  ligne('🔔', 'Rappel', TEXTES_RAPPEL[ev.rappel] || 'Aucun');
+  ligne('↻', 'Répétition', ev.repetition
+    ? `${phraseRepetition(ev.repetition, ev.date_debut)}${ev.repetition_fin ? ` Jusqu’au ${dateLongue(ev.repetition_fin)}.` : ''}`
+    : 'Une seule fois');
+
+  // ---------- Mise en page ------------------------------------
+  const versModifier = `#/calendrier/${ev.id}/modifier${dateTouchee ? `/${dateTouchee}` : ''}`;
+  const page = h('div', { class: 'cal-apercu' },
+    h('div', { class: 'cal-apercu-haut' },
+      h('a', { class: 'cal-retour', href: '#/calendrier' }, '‹ Agenda'),
+      h('a', {
+        class: 'cal-apercu-modifier', href: versModifier,
+        // Remplace l'aperçu dans l'historique : « retour » revient à l'agenda.
+        onclick: (e) => { e.preventDefault(); location.replace(versModifier); },
+      }, 'Modifier')),
+
+    h('div', { class: 'cal-apercu-entete' },
+      h('span', { class: 'cal-apercu-rond', 'aria-hidden': 'true' }, cat.icone),
+      h('span', {},
+        h('span', { class: 'cal-apercu-titre' }, ev.titre),
+        h('span', { class: 'cal-pilule' }, cat.nom))),
+
+    h('section', { class: 'carte cal-apercu-carte' },
+      h('div', { class: 'cal-apercu-date' }, titreQuand),
+      h('div', { class: 'cal-apercu-heures' }, heures)),
+
+    h('section', { class: 'carte cal-apercu-carte cal-apercu-lignes' }, lignes),
+
+    ev.lieu
+      ? h('section', { class: 'carte cal-apercu-carte' },
+          h('div', { class: 'cal-apercu-nom' }, '📍 Lieu'),
+          h('div', { class: 'cal-apercu-valeur cal-apercu-lieu' }, ev.lieu),
+          h('div', { class: 'cal-apercu-boutons' },
+            h('a', { class: 'bouton principal cal-apercu-bouton', href: lienWaze(ev.lieu), target: '_blank', rel: 'noopener' }, '🚗 Waze'),
+            h('a', { class: 'bouton cal-apercu-bouton', href: lienPlans(ev.lieu), target: '_blank', rel: 'noopener' }, '🗺️ Plans')))
+      : null,
+
+    ev.notes
+      ? h('section', { class: 'carte cal-apercu-carte' },
+          h('div', { class: 'cal-apercu-nom' }, '📝 Notes'),
+          h('div', { class: 'cal-apercu-valeur cal-apercu-notes' }, ev.notes))
+      : null);
+  zone.append(page);
+}
+
 
 
 // =============================================================
@@ -1184,7 +1342,113 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
     autocapitalize: 'sentences', enterkeyhint: 'done', placeholder: 'Adresse, cabinet, salle…',
   });
   champLieu.value = depart.lieu || '';
-  champLieu.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); champLieu.blur(); } });
+  champLieu.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); champLieu.blur(); }
+    if (ev.key === 'Escape') fermerPropositions();
+  });
+
+  // Propositions : d'abord les lieux déjà utilisés, puis les adresses (Photon).
+  const zonePropositions = h('div', { class: 'cal-propositions', hidden: true });
+  const noteLieu = h('p', { class: 'petit cal-note-lieu' },
+    'Les lieux déjà utilisés viennent de tes événements. Les adresses viennent d’un service extérieur (à partir de 3 lettres).');
+  let minuteurAdresses = null;
+  let requeteAdresses = null;
+  let numeroRecherche = 0;
+
+  function fermerPropositions() {
+    zonePropositions.hidden = true;
+    clearTimeout(minuteurAdresses);
+    if (requeteAdresses) requeteAdresses.abort();
+    numeroRecherche += 1;
+  }
+
+  /** Lieux déjà utilisés dans les événements chargés (le plus récent d'abord). */
+  function lieuxUtilises(texte) {
+    const vus = new Set();
+    const liste = [];
+    const tries = [...etat.evenements].sort((a, b) => String(b.cree_le || '').localeCompare(String(a.cree_le || '')));
+    for (const e of tries) {
+      const lieu = (e.lieu || '').trim();
+      if (!lieu || vus.has(lieu.toLowerCase())) continue;
+      vus.add(lieu.toLowerCase());
+      if (texte && !lieu.toLowerCase().includes(texte.toLowerCase())) continue;
+      liste.push(lieu);
+    }
+    return liste.slice(0, 4);
+  }
+
+  function choisirLieu(valeur) {
+    champLieu.value = valeur;
+    modifie = true;
+    fermerPropositions();
+  }
+
+  function dessinerPropositions(texte, adresses, attribution) {
+    vider(zonePropositions);
+    const dejaUtilises = lieuxUtilises(texte);
+    const ligneChoix = (icone, titre, detail, valeur) => h('button', {
+      type: 'button', class: 'cal-proposition',
+      // pointerdown : le champ ne perd pas le focus avant le choix
+      onpointerdown: (e) => e.preventDefault(),
+      onclick: () => choisirLieu(valeur),
+    }, h('span', { class: 'cal-proposition-icone', 'aria-hidden': 'true' }, icone),
+    h('span', { class: 'cal-proposition-texte' },
+      h('span', { class: 'cal-proposition-titre' }, titre),
+      detail ? h('span', { class: 'cal-proposition-detail' }, detail) : null));
+    if (dejaUtilises.length) {
+      zonePropositions.append(h('div', { class: 'cal-proposition-section' }, 'Déjà utilisés'),
+        dejaUtilises.map((lieu) => {
+          const [nom, ...reste] = lieu.split(' · ');
+          return ligneChoix('🕘', nom, reste.join(' · '), lieu);
+        }));
+    }
+    if (adresses.length) {
+      zonePropositions.append(h('div', { class: 'cal-proposition-section' }, 'Adresses'),
+        adresses.map((a) => ligneChoix('📍', a.titre, a.detail, a.valeur)));
+    }
+    if (attribution) zonePropositions.append(h('div', { class: 'cal-proposition-attribution' }, 'Adresses © OpenStreetMap'));
+    zonePropositions.hidden = !dejaUtilises.length && !adresses.length;
+  }
+
+  async function chercherAdresses(texte) {
+    const numero = ++numeroRecherche;
+    if (requeteAdresses) requeteAdresses.abort();
+    requeteAdresses = new AbortController();
+    try {
+      const url = `${ADRESSES_URL}?q=${encodeURIComponent(texte)}&limit=10&lang=fr&lat=${ADRESSES_CENTRE.lat}&lon=${ADRESSES_CENTRE.lon}`;
+      const reponse = await fetch(url, { signal: requeteAdresses.signal });
+      if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+      const donnees = await reponse.json();
+      if (numero !== numeroRecherche || document.activeElement !== champLieu) return;
+      const vus = new Set();
+      const adresses = (donnees.features || []).map(lireAdresse).filter((a) => {
+        if (!a || vus.has(a.valeur)) return false;
+        vus.add(a.valeur);
+        return true;
+      });
+      // La Belgique d'abord (l'ordre de Photon est gardé dans chaque groupe).
+      adresses.sort((a, b) => (b.pays === 'BE') - (a.pays === 'BE'));
+      dessinerPropositions(texte, adresses.slice(0, 5), true);
+    } catch (e) {
+      // Service indisponible ou hors connexion : les lieux déjà utilisés restent proposés.
+      if (e.name !== 'AbortError') console.warn('Calendrier : recherche d’adresses indisponible', e);
+    }
+  }
+
+  function majPropositions() {
+    const texte = champLieu.value.trim();
+    clearTimeout(minuteurAdresses);
+    dessinerPropositions(texte, [], false);
+    if (texte.length >= ADRESSES_MIN_LETTRES) {
+      minuteurAdresses = setTimeout(() => chercherAdresses(texte), 300);
+    } else {
+      if (requeteAdresses) requeteAdresses.abort();
+      numeroRecherche += 1;
+    }
+  }
+  champLieu.addEventListener('input', majPropositions);
+  champLieu.addEventListener('focus', majPropositions);
+  champLieu.addEventListener('blur', () => setTimeout(fermerPropositions, 150));
 
   const champNotes = h('textarea', { id: 'evenement-notes', rows: 2, maxlength: 2000, placeholder: 'Précisions, documents à prendre…' });
   champNotes.value = depart.notes || '';
@@ -1206,7 +1470,9 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
   // ---------- Enregistrer / annuler ---------------------------
   const boutonEnregistrer = h('button', { type: 'button', class: 'bouton principal' }, existant ? 'Enregistrer' : 'Ajouter');
   const boutonAnnuler = h('button', { type: 'button', class: 'bouton' }, 'Annuler');
-  const quitter = () => aller('calendrier', true);
+  // Événement existant : on revient à son aperçu ; sinon à l'agenda.
+  const versApercu = () => aller(`calendrier/${existant.id}${dateTouchee ? `/${dateTouchee}` : ''}`, true);
+  const quitter = () => (existant ? versApercu() : aller('calendrier', true));
 
   boutonAnnuler.addEventListener('click', () => {
     if (modifie && !confirm('Abandonner les modifications ?')) return;
@@ -1287,12 +1553,15 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
     if (error) return message(error.message, 'erreur');
     etat.evenements = etat.evenements.filter((e) => e.id !== existant.id);
     message(`« ${existant.titre} » supprimé`, 'succes');
-    quitter();
+    aller('calendrier', true);
   }
 
   // ---------- Mise en page ------------------------------------
   const formulaire = h('div', { class: 'cal-formulaire' },
-    h('a', { class: 'cal-retour', href: '#/calendrier' }, '‹ Calendrier'),
+    h('a', {
+      class: 'cal-retour',
+      href: existant ? `#/calendrier/${existant.id}${dateTouchee ? `/${dateTouchee}` : ''}` : '#/calendrier',
+    }, existant ? '‹ Aperçu' : '‹ Calendrier'),
     h('h2', { class: 'cal-formulaire-titre' }, existant ? 'Modifier l’événement' : 'Nouvel événement'),
     existant && existant.repetition
       ? h('p', { class: 'cal-info-serie' },
@@ -1330,6 +1599,8 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
     h('section', { class: 'carte cal-carte cal-champs' },
       h('label', { for: 'evenement-lieu' }, 'Lieu'),
       champLieu,
+      zonePropositions,
+      noteLieu,
       h('label', { for: 'evenement-notes' }, 'Notes'),
       champNotes
     ),
