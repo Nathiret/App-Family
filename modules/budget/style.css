@@ -1,9 +1,11 @@
 /* =============================================================
    STYLE DU MODULE « BUDGET »
    =============================================================
-   Utilise les couleurs définies en haut de core/style.css (la
-   refonte graphique s'y appliquera toute seule). Les lignes
-   « glisser à gauche » ont leur style dans core/style.css.
+   Utilise les couleurs définies en haut de core/style.css.
+   Langage visuel de la refonte (R4f) : titres de section en petites
+   majuscules, choix sélectionné = --puce-active, onglets sur fond
+   --onglets-fond. Les lignes « glisser à gauche » ont leur style
+   dans core/style.css.
    ============================================================= */
 
 .budget-page,
@@ -30,8 +32,8 @@ a.bouton,
   position: relative;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--greige-moyen);
-  border-radius: 12px;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
   background: var(--surface);
   cursor: pointer;
 }
@@ -57,7 +59,7 @@ a.bouton,
   justify-content: center;
   min-height: 44px;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--rayon-champ);
   background: transparent;
   color: var(--texte);
   font: inherit;
@@ -84,7 +86,7 @@ a.bouton,
   align-items: center;
   min-width: 0;
   padding: 0 0.25rem;
-  border-left: 1px solid var(--greige);
+  border-left: 1px solid var(--separateur);
 }
 .budget-total:first-child { border-left: none; }
 .budget-total-titre {
@@ -108,11 +110,13 @@ a.bouton,
 .budget-total.reste.positif .budget-total-valeur { color: var(--succes); }
 .budget-total.reste.negatif .budget-total-valeur { color: var(--erreur); }
 .budget-totaux-titre {
-  margin: 0 0 0.45rem;
+  margin: 0 0 0.5rem;
   text-align: center;
-  font-size: 0.85rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  color: var(--greige-fonce);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
 }
 .budget-total.total-enfants .budget-total-titre { font-weight: 600; }
 
@@ -141,14 +145,14 @@ a.bouton,
   min-height: 34px;
   padding: 0.25rem 0.8rem;
   border-radius: 999px;
-  border: 1px solid var(--greige-moyen);
+  border: 1px solid var(--bord-champ);
   background: var(--surface);
   color: var(--texte);
   font: inherit;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   cursor: pointer;
 }
-.budget-puce.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.budget-puce.actif { background: var(--puce-active); border-color: var(--puce-active); color: var(--surface); }
 .budget-puce:active { transform: scale(0.97); }
 /* Petite croix dessinée en CSS dans la puce de catégorie */
 .budget-puce-croix {
@@ -157,7 +161,7 @@ a.bouton,
   height: 16px;
   margin-right: -0.2rem;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 253, 250, 0.25);
 }
 .budget-puce-croix::before,
 .budget-puce-croix::after {
@@ -168,13 +172,13 @@ a.bouton,
   width: 8px;
   height: 1.6px;
   border-radius: 1px;
-  background: #fff;
+  background: var(--surface);
   transform: translate(-50%, -50%) rotate(45deg);
 }
 .budget-puce-croix::after { transform: translate(-50%, -50%) rotate(-45deg); }
 
 /* ---------- Barres par catégorie ---------- */
-.budget-categories { padding: 0.7rem 0.4rem 0.4rem; margin-bottom: 0.9rem; }
+.budget-categories { padding: 0.8rem 0.4rem 0.4rem; margin-bottom: 1.1rem; }
 .budget-carte-entete {
   display: flex;
   align-items: center;
@@ -182,7 +186,14 @@ a.bouton,
   gap: 0.5rem;
   padding: 0 0.45rem 0.3rem;
 }
-.budget-carte-entete h3 { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--greige-fonce); }
+.budget-carte-entete h3 {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
+}
 .budget-lien-plafonds {
   font-size: 0.88rem;
   font-weight: 600;
@@ -208,7 +219,7 @@ a.bouton,
   min-height: 50px;
   padding: 0.35rem 0.45rem;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--rayon-champ);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -216,7 +227,7 @@ a.bouton,
   cursor: pointer;
 }
 .budget-cat:active { background: var(--accent-doux); }
-.budget-cat.actif { background: var(--accent-doux); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.budget-cat.actif { background: var(--accent-doux); box-shadow: inset 0 0 0 1.5px var(--puce-active); }
 .budget-cat-icone {
   flex: none;
   width: 34px;
@@ -284,20 +295,21 @@ a.bouton,
   font-weight: 600;
   color: var(--accent);
 }
-.budget-jour { margin-bottom: 0.8rem; }
+.budget-jour { margin-bottom: 1.1rem; }
 .budget-jour-titre {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.85rem;
+  font-size: 0.76rem;          /* 13 px */
   font-weight: 600;
-  color: var(--greige-fonce);
-  margin: 0 0.8rem 0.25rem 0.3rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
+  margin: 0 0.4rem 0.5rem;
 }
 .budget-jour-titre > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.budget-jour.aujourdhui .budget-jour-titre > span:first-child { color: var(--accent); }
-.budget-jour-total { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.budget-jour-total { flex: none; font-weight: 500; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 .budget-jour-total.revenu { color: var(--succes); }
 
 .budget-ligne .glisse-avant { min-height: 52px; gap: 0.65rem; }
@@ -356,7 +368,7 @@ a.bouton,
   border: none;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 3px 10px rgba(59, 55, 49, 0.28), 0 1px 3px rgba(59, 55, 49, 0.2);
+  box-shadow: 0 3px 10px rgba(90, 60, 40, 0.28), 0 1px 3px rgba(90, 60, 40, 0.2);
   cursor: pointer;
 }
 .budget-plus:active { transform: scale(0.94); }
@@ -374,7 +386,7 @@ a.bouton,
   width: 22px;
   height: 2.8px;
   border-radius: 2px;
-  background: #fff;
+  background: var(--surface);
   transform: translate(-50%, -50%);
 }
 .budget-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
@@ -389,9 +401,9 @@ a.bouton,
   border: none;
   background: transparent;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 1rem;
   text-decoration: none;
-  color: var(--greige-fonce);
+  color: var(--accent);
   cursor: pointer;
 }
 .budget-saisie-haut {
@@ -418,14 +430,14 @@ a.bouton,
   grid-template-columns: 1fr 1fr;
   gap: 3px;
   padding: 3px;
-  border-radius: 12px;
-  background: var(--accent-doux);
+  border-radius: var(--rayon-champ);
+  background: var(--onglets-fond);
 }
 .budget-sens {
   min-height: 36px;
   padding: 0 0.6rem;
   border: none;
-  border-radius: 9px;
+  border-radius: 11px;
   background: transparent;
   color: var(--greige-fonce);
   font: inherit;
@@ -437,7 +449,7 @@ a.bouton,
 .budget-sens.actif {
   background: var(--surface);
   color: var(--texte);
-  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.12);
 }
 
 /* Montant affiché en grand */
@@ -475,15 +487,15 @@ a.bouton,
 .budget-touche {
   position: relative;
   height: 58px;
-  border: 1px solid var(--greige);
-  border-radius: 14px;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
   background: var(--surface);
   color: var(--texte);
   font: inherit;
   font-size: 1.6rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 2px rgba(59, 55, 49, 0.06);
+  box-shadow: 0 1px 2px rgba(90, 60, 40, 0.06);
   cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
@@ -563,7 +575,7 @@ a.bouton,
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.4rem;
-  border-radius: 12px;
+  border-radius: var(--rayon-champ);
 }
 .budget-grille.a-choisir { animation: budget-secousse 0.3s; box-shadow: 0 0 0 2px var(--erreur); }
 .budget-grille-choix {
@@ -574,18 +586,18 @@ a.bouton,
   gap: 0.2rem;
   min-height: 70px;
   padding: 0.45rem 0.15rem 0.35rem;
-  border: 1px solid var(--greige);
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
+  background: var(--surface);
   color: var(--texte);
   font: inherit;
   cursor: pointer;
 }
 .budget-grille-choix:active { transform: scale(0.96); }
 .budget-grille-choix.actif {
-  background: var(--accent-doux);
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--puce-active);
+  border-color: var(--puce-active);
+  color: var(--surface);
 }
 .budget-grille-icone { font-size: 1.45rem; line-height: 1.15; }
 .budget-grille-nom {
@@ -599,7 +611,7 @@ a.bouton,
   overflow: hidden;
 }
 /* Pas de gras : « Assurances » se couperait dans sa case */
-.budget-grille-choix.actif .budget-grille-nom { color: var(--texte); }
+.budget-grille-choix.actif .budget-grille-nom { color: var(--surface); }
 
 /* Date : 3 puces côte à côte */
 .budget-dates {
@@ -615,7 +627,7 @@ a.bouton,
   color: var(--texte);
   overflow: hidden;
 }
-.budget-champs .budget-puce-date.actif { color: #fff; }
+.budget-champs .budget-puce-date.actif { color: var(--surface); }
 /* Le vrai champ date est invisible, posé sur la puce : un appui
    ouvre le calendrier de l'iPhone. */
 .budget-champ-date {
@@ -638,14 +650,14 @@ a.bouton,
   grid-template-columns: repeat(var(--colonnes, 3), auto);
   gap: 3px;
   padding: 3px;
-  border-radius: 12px;
-  background: var(--accent-doux);
+  border-radius: var(--rayon-champ);
+  background: var(--onglets-fond);
 }
 .budget-segment {
   min-height: 38px;
   padding: 0 0.3rem;
   border: none;
-  border-radius: 9px;
+  border-radius: 11px;
   background: transparent;
   color: var(--greige-fonce);
   font: inherit;
@@ -659,7 +671,7 @@ a.bouton,
 .budget-segment.actif {
   background: var(--surface);
   color: var(--texte);
-  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.12);
 }
 
 .budget-enfants { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -695,7 +707,7 @@ a.bouton,
   gap: 0.65rem;
   min-height: 56px;
   padding: 0.35rem 0;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .budget-plafond:first-child { border-top: none; }
 .budget-plafond-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -712,9 +724,9 @@ a.bouton,
   width: 112px;
   margin: 0;
   height: 42px;
-  border: 1px solid var(--greige-moyen);
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
+  background: var(--surface);
   overflow: hidden;
 }
 .budget-plafond-saisie:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -744,7 +756,7 @@ a.bouton,
   min-height: 40px;
   margin-top: 0.15rem;
   border: none;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
   background: transparent;
   color: var(--accent);
   font: inherit;
@@ -762,14 +774,14 @@ a.bouton,
   grid-template-columns: 1fr 1fr;
   gap: 3px;
   padding: 3px;
-  margin-bottom: 0.7rem;
-  border-radius: 12px;
-  background: var(--accent-doux);
+  margin-bottom: 0.75rem;
+  border-radius: var(--rayon-champ);
+  background: var(--onglets-fond);
 }
 .budget-onglet {
   min-height: 38px;
   border: none;
-  border-radius: 9px;
+  border-radius: 11px;
   background: transparent;
   color: var(--greige-fonce);
   font: inherit;
@@ -781,7 +793,7 @@ a.bouton,
 .budget-onglet.actif {
   background: var(--surface);
   color: var(--texte);
-  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.12);
 }
 
 /* =============================================================
@@ -820,16 +832,18 @@ a.bouton,
 .budget-rec.termine.revenu .budget-ligne-montant { color: var(--texte); }
 
 /* « Terminés » repliés */
-.budget-termines { margin: 0.2rem 0 0.8rem; }
+.budget-termines { margin: 0.2rem 0 1.1rem; }
 .budget-termines > summary {
   display: flex;
   align-items: center;
   gap: 0.45rem;
   min-height: 40px;
-  padding: 0 0.3rem;
-  font-size: 0.85rem;
+  padding: 0 0.4rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  color: var(--greige-fonce);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
   list-style: none;
   cursor: pointer;
 }
@@ -866,9 +880,9 @@ a.bouton,
   align-items: center;
   height: 42px;
   margin: 0;
-  border: 1px solid var(--greige-moyen);
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
+  background: var(--surface);
   overflow: hidden;
   cursor: text;
 }
@@ -908,7 +922,7 @@ a.bouton,
 .budget-avertissement {
   margin-top: 0.55rem;
   padding: 0.55rem 0.7rem 0.6rem;
-  border-radius: 12px;
+  border-radius: var(--rayon-champ);
   background: #F6EBD9;
   border: 1px solid #E5CFA8;
 }
@@ -980,7 +994,7 @@ a.bouton,
   gap: 0.6rem;
   margin: 0.65rem 0.3rem 0;
   padding: 0.55rem 0.25rem 0;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .budget-prevu-titre {
   min-width: 0;
@@ -1008,7 +1022,7 @@ a.bouton,
 .budget-prevu-valeur.negatif { color: var(--erreur); }
 
 /* Carte des échéances à venir */
-.budget-echeances { margin-bottom: 0.9rem; }
+.budget-echeances { margin-bottom: 1.1rem; }
 .budget-avenir .glisse-avant { min-height: 56px; gap: 0.65rem; }
 /* Titre + montant en haut, état + « ✓ Payé » en dessous */
 .budget-avenir-corps {
