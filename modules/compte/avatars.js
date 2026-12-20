@@ -8,6 +8,8 @@
 //  « membres » et « enfants », script supabase/08-avatars.sql).
 //  Chaque changement est enregistré tout de suite. Les deux parents
 //  peuvent régler tous les avatars, y compris ceux des enfants.
+//  Seul l'administrateur (rôle « admin ») voit « Supprimer ce membre »
+//  (script supabase/09-suppression-membres.sql).
 //
 //  Les prénoms viennent de la base, jamais du code.
 // =============================================================
@@ -140,6 +142,9 @@ function carteReglages({ lire, changer }) {
 // =============================================================
 export async function afficherAvatars(zone, contexte) {
   const { supabase, utilisateur, message } = contexte;
+  // Supprimer un membre : réservé à l'administrateur du foyer (rôle « admin »,
+  // réglé dans Supabase ; la base le vérifie aussi, script 09).
+  const estAdmin = Boolean(contexte.membre && contexte.membre.role === 'admin');
 
   zone.append(
     h('a', { class: 'al-retour', href: '#/compte' }, '‹ Mon compte'),
@@ -191,10 +196,11 @@ export async function afficherAvatars(zone, contexte) {
     apercu.append(h('span', { class: 'av-grand' }, avatar(courant, 92)));
   }
 
-  // Suppression : seulement pour un enfant, discrète, avec confirmation.
+  // Suppression : seulement pour l'administrateur, jamais soi-même,
+  // discrète, avec confirmation.
   function dessinerSuppression() {
     vider(zoneSuppr);
-    if (courant.genre !== 'enfant') return;
+    if (!estAdmin || !courant || courant.moi) return;
     if (!confirmationSuppr) {
       zoneSuppr.append(h('button', {
         type: 'button', class: 'av-suppr-lien', onclick: () => { confirmationSuppr = true; dessinerSuppression(); },
@@ -206,7 +212,9 @@ export async function afficherAvatars(zone, contexte) {
     annuler.addEventListener('click', () => { confirmationSuppr = false; dessinerSuppression(); });
     supprimer.addEventListener('click', () => supprimerMembre(supprimer, annuler));
     zoneSuppr.append(
-      h('p', { class: 'av-suppr-texte' }, `Supprimer ${courant.prenom}${nbsp}? Cette personne disparaîtra de la famille, du tableau de bord et des événements où elle était indiquée. C’est définitif.`),
+      h('p', { class: 'av-suppr-texte' }, courant.genre === 'enfant'
+        ? `Supprimer ${courant.prenom}${nbsp}? Cette personne disparaîtra de la famille, du tableau de bord et des événements où elle était indiquée. C’est définitif.`
+        : `Supprimer ${courant.prenom}${nbsp}? Cette personne n’aura plus accès à l’app de la famille. Ses tâches, événements et dépenses restent, mais plus à son nom. C’est définitif (pour la réinviter, il faudra passer par Supabase).`),
       h('div', { class: 'av-suppr-boutons' }, annuler, supprimer));
   }
 
@@ -214,7 +222,8 @@ export async function afficherAvatars(zone, contexte) {
     const cible = courant;
     boutonOui.disabled = true;
     boutonNon.disabled = true;
-    const { data, error } = await supabase.from('enfants').delete().eq('id', cible.id).select('id');
+    const table = cible.genre === 'enfant' ? 'enfants' : 'membres';
+    const { data, error } = await supabase.from(table).delete().eq('id', cible.id).select('id');
     if (error || !data || !data.length) {
       console.error(error || 'Aucune ligne supprimée');
       boutonOui.disabled = false;
@@ -224,6 +233,7 @@ export async function afficherAvatars(zone, contexte) {
     }
     famille.tous = famille.tous.filter((p) => p !== cible);
     famille.enfants = famille.enfants.filter((p) => p !== cible);
+    famille.adultes = famille.adultes.filter((p) => p !== cible);
     courant = famille.tous[0];
     choixId = courant ? courant.id : null;
     confirmationSuppr = false;
