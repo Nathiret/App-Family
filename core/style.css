@@ -30,7 +30,7 @@
   --separateur: #F0E6DB;    /* trait fin entre deux lignes        */
   --titre-section: #8C7B6E; /* « AUJOURD'HUI », « FRUITS… »       */
   --onglets-fond: #EDE2D6;  /* fond des onglets « Mes … | Tout »  */
-  --puce-active: #3E322B;   /* filtre ou choix sélectionné        */
+  --puce-active: #7A5E4C;   /* filtre ou choix sélectionné (= --accent, brun) */
   --fleche: #B5A393;        /* petite flèche › des lignes         */
 
   /* Pilules de résumé (tableau de bord) */

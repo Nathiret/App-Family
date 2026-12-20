@@ -2,30 +2,72 @@
    MODULE « MON COMPTE » — style propre
    ============================================================= */
 
+/* Titre de section (petites majuscules, comme Tâches ou Repas) */
+.compte-section-titre {
+  margin: 0 0.4rem 0.5rem;
+  font-size: 0.76rem;          /* 13 px */
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
+}
+.compte-liens ~ .compte-section-titre,
+.compte-infos ~ .compte-section-titre { margin-top: 1.1rem; }
+
+/* Carte « Mes informations » : nom à gauche, valeur à droite */
+.compte-infos { padding: 0.2rem 1rem; border-radius: var(--rayon-liste); }
+.compte-info {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 48px;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--separateur);
+}
+.compte-info:first-child { border-top: none; }
+.compte-info-nom { flex: none; color: var(--greige-fonce); font-size: 0.95rem; }
+.compte-info-valeur { min-width: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+
+/* « Se déconnecter » : discret, tout en bas */
+.compte-deconnexion {
+  display: block;
+  margin: 1.4rem auto 0.5rem;
+  padding: 0.6rem 1rem;
+  border: none;
+  background: transparent;
+  color: var(--erreur);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.compte-deconnexion:active { opacity: 0.6; }
+
 /* Liste de liens « icône  texte  › » (Calendrier de l'iPhone…) */
-.compte-liens { padding: 0.2rem 0; }
+.compte-liens { padding: 0.2rem 0; border-radius: var(--rayon-liste); overflow: hidden; }
 .compte-lien {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   min-height: 52px;
   padding: 0.4rem 1rem;
   color: var(--texte);
   text-decoration: none;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .compte-lien:first-child { border-top: none; }
 .compte-lien:active { background: var(--accent-doux); }
+.compte-lien-sous { display: block; font-size: 0.82rem; font-weight: 400; line-height: 1.3; color: var(--greige-fonce); }
 .compte-lien-icone { font-size: 1.3rem; width: 1.6rem; text-align: center; flex: none; }
-.compte-lien-texte { flex: 1; font-weight: 500; }
+.compte-lien-texte { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Chevron « › » dessiné en CSS (bien centré) */
 .compte-lien-fleche {
   flex: none;
   width: 9px;
   height: 9px;
   margin-right: 0.2rem;
-  border-top: 2px solid var(--greige-moyen);
-  border-right: 2px solid var(--greige-moyen);
+  border-top: 2px solid var(--fleche);
+  border-right: 2px solid var(--fleche);
   transform: rotate(45deg);
 }
 
@@ -37,9 +79,9 @@
   display: inline-block;
   margin: -0.3rem 0 0.3rem;
   padding: 0.3rem 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
   text-decoration: none;
-  color: var(--greige-fonce);
+  color: var(--accent);
 }
 .al-titre-page { font-size: 1.15rem; margin: 0 0 0.6rem 0.2rem; }
 .al-carte { padding: 0.8rem 0.9rem 0.85rem; }
@@ -64,7 +106,7 @@
 .al-chemin {
   margin: 0.55rem 0 0;
   padding: 0.55rem 0.7rem;
-  border-radius: 10px;
+  border-radius: var(--rayon-champ);
   background: var(--accent-doux);
   font-size: 0.92rem;
   font-weight: 500;
@@ -81,7 +123,7 @@
   gap: 0.65rem;
   min-height: 52px;
   padding: 0.35rem 0;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .al-ligne:first-child { border-top: none; }
 .al-ligne-icone { font-size: 1.2rem; width: 1.6rem; text-align: center; flex: none; }
@@ -109,8 +151,8 @@
   flex: none;
   min-height: 36px;
   padding: 0 0.75rem;
-  border: 1px solid var(--greige-moyen);
-  border-radius: 10px;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
   background: transparent;
   color: var(--erreur);
   font: inherit;
@@ -125,7 +167,7 @@
    RÉGLAGES D'ALERTES (page Alertes : « Mes alertes »)
    ============================================================= */
 .al-sous-note { margin: 0 0 0.3rem; }
-.al-reglage { padding: 0.15rem 0; border-top: 1px solid var(--greige); }
+.al-reglage { padding: 0.15rem 0; border-top: 1px solid var(--separateur); }
 .al-reglage:first-of-type { border-top: none; }
 .al-sous-note + .al-reglage { border-top: none; }
 .al-reglage-tete {
@@ -161,7 +203,7 @@
   height: 27px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.3);
+  box-shadow: 0 1px 3px rgba(90, 60, 40, 0.3);
   transition: transform 0.18s;
 }
 .al-interrupteur.actif { background: var(--accent); }
@@ -196,8 +238,8 @@
   min-height: 44px;
   min-width: 0;
   padding: 0.3rem 0.4rem;
-  border: 1px solid var(--greige-moyen);
-  border-radius: 12px;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
   background: var(--surface);
   color: var(--texte);
   font: inherit;
@@ -207,7 +249,7 @@
   text-align: center;
   cursor: pointer;
 }
-.al-segment.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.al-segment.actif { background: var(--puce-active); border-color: var(--puce-active); color: var(--surface); }
 .al-segment:active { transform: scale(0.98); }
 .al-note-segments { margin: 0.5rem 0 0.3rem; line-height: 1.35; }
 
@@ -224,7 +266,7 @@
   gap: 0.55rem;
   align-items: start;
   padding: 0.5rem 0;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .siri-raccourcis li:first-child { border-top: none; padding-top: 0.15rem; }
 .siri-raccourci-icone {
@@ -240,7 +282,7 @@
 .siri-sous-note { margin: 0 0 0.3rem; line-height: 1.35; }
 
 /* Un code : ligne qui s'ouvre au toucher */
-.siri-ligne { border-top: 1px solid var(--greige); }
+.siri-ligne { border-top: 1px solid var(--separateur); }
 .siri-ligne:first-child { border-top: none; }
 .siri-tete {
   display: flex;
@@ -295,7 +337,7 @@ input.siri-champ-nom { min-height: 42px; padding: 0.45rem 0.8rem; }
 input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size: 15px; }
 
 /* Nouveau code */
-.siri-nouveau { margin-top: 0.4rem; padding-top: 0.7rem; border-top: 1px solid var(--greige); }
+.siri-nouveau { margin-top: 0.4rem; padding-top: 0.7rem; border-top: 1px solid var(--separateur); }
 .siri-nouveau.seul { margin-top: 0.2rem; padding-top: 0.2rem; border-top: none; }
 .siri-nouveau .siri-etiquette { display: block; margin-bottom: 0.35rem; }
 .siri-nouveau-ligne {
@@ -310,7 +352,7 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 /* Installer un raccourci : une partie repliable par raccourci */
 .siri-aide-titre { margin-bottom: 0.2rem; }
 .siri-aide-intro { margin: 0 0 0.35rem; line-height: 1.35; }
-.siri-installer { border-top: 1px solid var(--greige); }
+.siri-installer { border-top: 1px solid var(--separateur); }
 .siri-installer summary {
   display: flex;
   align-items: center;
@@ -339,10 +381,10 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
   font-size: 0.92rem;
   white-space: nowrap;
 }
-.siri-aide-note { margin: 0; padding-top: 0.6rem; border-top: 1px solid var(--greige); line-height: 1.35; }
+.siri-aide-note { margin: 0; padding-top: 0.6rem; border-top: 1px solid var(--separateur); line-height: 1.35; }
 
 /* ---------- Lien de réglage : petite valeur à droite (ex. « Uccle ») ---------- */
-.compte-lien-detail { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--greige-fonce); font-size: 0.95rem; }
+.compte-lien-detail { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--greige-fonce); font-size: 0.85rem; }
 
 /* ---------- Page « Ville de la météo » (meteo.js) ---------- */
 .meteo-actuelle { display: flex; align-items: center; gap: 0.75rem; }
@@ -351,7 +393,7 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 .meteo-temps { font-size: 0.9rem; color: var(--greige-fonce); }
 .meteo-retirer {
   flex: none; min-height: 40px; padding: 0 0.9rem;
-  border: 1px solid var(--greige-moyen); border-radius: 12px;
+  border: 1px solid var(--bord-champ); border-radius: var(--rayon-champ);
   background: transparent; color: var(--greige-fonce);
   font: inherit; font-size: 0.95rem; cursor: pointer;
 }
@@ -361,7 +403,7 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 .meteo-chercher { min-height: 46px; height: 46px; padding: 0 1rem; white-space: nowrap; }
 .meteo-liste { list-style: none; margin: 0.5rem 0 0; padding: 0; }
 .meteo-liste:empty { display: none; }
-.meteo-liste li + li { border-top: 1px solid var(--greige); }
+.meteo-liste li + li { border-top: 1px solid var(--separateur); }
 .meteo-proposition {
   width: 100%; display: flex; flex-direction: column; align-items: flex-start;
   min-height: 52px; padding: 0.45rem 0.2rem;
@@ -393,7 +435,7 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 }
 .av-membre.choisi { color: var(--texte); font-weight: 700; }
 .av-membre-rond { display: block; width: 46px; height: 46px; line-height: 0; flex: none; border-radius: 50%; }
-.av-membre.choisi .av-membre-rond { box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px #3E322B; }
+.av-membre.choisi .av-membre-rond { box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px var(--puce-active); }
 .av-membre-nom { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .av-ajouter { color: var(--accent); font-weight: 600; }
 .av-ajouter-rond {
@@ -407,7 +449,7 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 .av-apercu { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 0.8rem 0 0.7rem; }
 .av-grand { display: block; width: 92px; height: 92px; }
 .av-reglages { margin: 0; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
-.av-section { padding: 0.6rem 0.9rem 0.7rem; border-top: 1px solid var(--greige); }
+.av-section { padding: 0.6rem 0.9rem 0.7rem; border-top: 1px solid var(--separateur); }
 .av-section-titre { display: block; margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--greige-fonce); }
 .av-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.55rem; }
 .av-note { margin: 0.4rem 0 0; }
@@ -424,31 +466,31 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 }
 .av-vignette.choisi { color: var(--texte); font-weight: 700; }
 .av-vignette-rond { display: block; width: 48px; height: 48px; line-height: 0; flex: none; border-radius: 50%; }
-.av-vignette.choisi .av-vignette-rond { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #3E322B; }
+.av-vignette.choisi .av-vignette-rond { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--puce-active); }
 
 /* Pastilles de couleur */
 .av-couleur { background: none; border: 0; padding: 4px; margin: -4px; cursor: pointer; border-radius: 50%; }
-.av-couleur-rond { display: block; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 1px solid #E2D4C6; }
-.av-couleur.choisi .av-couleur-rond { border-color: transparent; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #3E322B; }
+.av-couleur-rond { display: block; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--bord-champ); }
+.av-couleur.choisi .av-couleur-rond { border-color: transparent; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--puce-active); }
 
 /* Puces (barbe, lunettes) */
 .av-puce {
   display: inline-flex; align-items: center; height: 34px; padding: 0 0.75rem; box-sizing: border-box;
-  border-radius: 999px; border: 1px solid #E2D4C6; background: var(--surface);
+  border-radius: 999px; border: 1px solid var(--bord-champ); background: var(--surface);
   font: inherit; font-size: 0.9rem; color: var(--texte); white-space: nowrap; cursor: pointer;
 }
-.av-puce.choisi { background: #3E322B; border-color: #3E322B; color: var(--surface); }
+.av-puce.choisi { background: var(--puce-active); border-color: var(--puce-active); color: var(--surface); }
 
 /* Ajouter un membre */
 .av-titre-grand { font-size: 1.4rem; margin-bottom: 0.8rem; }
-.av-deplie { border-top: 1px solid var(--greige); }
+.av-deplie { border-top: 1px solid var(--separateur); }
 .av-carte input[type="text"], .av-carte input[type="date"] { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 17px; }
 .av-explication { margin: 0.2rem 0.4rem 0; line-height: 1.4; }
 .av-barre {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem;
   padding: 0.75rem 1rem calc(0.75rem + var(--bas, 0px));
-  background: var(--fond-voile); border-top: 1px solid var(--greige);
+  background: var(--fond-voile); border-top: 1px solid var(--separateur);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .av-barre-bouton { min-height: 50px; margin: 0; display: flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; }

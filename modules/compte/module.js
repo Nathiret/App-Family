@@ -2,8 +2,8 @@
 //  MODULE « MON COMPTE »
 // =============================================================
 //  - Affiche le compte connecté
-//  - Permet de changer son mot de passe
-//  - Bouton de déconnexion
+//  - Page « Changer mon mot de passe » (sous-page #/compte/mot-de-passe)
+//  - Bouton de déconnexion (discret, en bas)
 //  - Lien « 🔔 Alertes » (notifications : page modules/compte/alertes.js)
 //  - Lien « 🎙️ Siri » (raccourcis Siri : courses, tâche, agenda,
 //    programme du jour ; codes des raccourcis, page
@@ -20,6 +20,7 @@
 //
 //  Adresses :
 //    #/compte                            la page du compte
+//    #/compte/mot-de-passe               changer son mot de passe
 //    #/compte/alertes                    les alertes
 //    #/compte/siri                       Siri (raccourcis de l'iPhone)
 //    #/compte/calendrier-iphone[/agenda] le calendrier de l'iPhone
@@ -45,6 +46,58 @@ function ligneLien(icone, texte, adresse) {
     h('span', { class: 'compte-lien-fleche', 'aria-hidden': 'true' }));
 }
 
+/** Titre de section en petites majuscules (comme dans les autres écrans). */
+function titreSection(texte) {
+  return h('h2', { class: 'compte-section-titre' }, texte);
+}
+
+/** Une ligne « nom  valeur » de la carte d'informations. */
+function ligneInfo(nom, valeur) {
+  return h('div', { class: 'compte-info' },
+    h('span', { class: 'compte-info-nom' }, nom),
+    h('span', { class: 'compte-info-valeur' }, valeur));
+}
+
+/** Sous-page « Changer mon mot de passe ». */
+function afficherMotDePasse(zone, message) {
+  const champ1 = h('input', { type: 'password', id: 'mdp1', autocomplete: 'new-password', required: true });
+  const champ2 = h('input', { type: 'password', id: 'mdp2', autocomplete: 'new-password', required: true });
+  const bouton = h('button', { type: 'submit', class: 'bouton principal large' }, 'Changer le mot de passe');
+  zone.append(
+    h('a', { class: 'al-retour', href: '#/compte' }, '‹ Mon compte'),
+    h('h2', { class: 'al-titre-page' }, 'Changer mon mot de passe'),
+    h('form', {
+      class: 'carte',
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        if (champ1.value.length < LONGUEUR_MINIMALE) {
+          return message(`Le mot de passe doit faire au moins ${LONGUEUR_MINIMALE} caractères.`, 'erreur');
+        }
+        if (champ1.value !== champ2.value) {
+          return message('Les deux mots de passe ne sont pas identiques.', 'erreur');
+        }
+        bouton.disabled = true;
+        try {
+          await changerMotDePasse(champ1.value);
+          champ1.value = '';
+          champ2.value = '';
+          message('Mot de passe changé ✅', 'succes');
+        } catch (e) {
+          message(e.message, 'erreur');
+        } finally {
+          bouton.disabled = false;
+        }
+      },
+    },
+      h('label', { for: 'mdp1' }, `Nouveau mot de passe (${LONGUEUR_MINIMALE} caractères minimum)`),
+      champ1,
+      h('label', { for: 'mdp2' }, 'Confirmer le nouveau mot de passe'),
+      champ2,
+      bouton
+    )
+  );
+}
+
 export default {
   id: 'compte',
   nom: 'Mon compte',
@@ -66,6 +119,7 @@ export default {
       const page = await import('./avatars.js');
       return origine === 'ajouter' ? page.afficherAjouterMembre(zone, contexte) : page.afficherAvatars(zone, contexte);
     }
+    if (sousPage === 'mot-de-passe') return afficherMotDePasse(zone, message);
     if (sousPage === 'alertes') {
       const { afficherAlertes } = await import('./alertes.js');
       return afficherAlertes(zone, contexte);
@@ -90,70 +144,44 @@ export default {
     // Réglages.
     const liens = [ligneLien('🔔', 'Alertes', '#/compte/alertes')];
     if (siriActif) liens.push(ligneLien('🎙️', 'Siri', '#/compte/siri'));
+    let lienCalendrier = null;
     if ((contexte.modules || []).some((m) => m.id === 'calendrier')) {
-      liens.push(ligneLien('📲', 'Calendrier de l’iPhone', '#/compte/calendrier-iphone'));
+      lienCalendrier = ligneLien('📲', 'Calendrier de l’iPhone', '#/compte/calendrier-iphone');
+      liens.push(lienCalendrier);
     }
     const lienMeteo = ligneLien('🌤️', 'Ville de la météo', '#/compte/meteo');
     liens.push(lienMeteo);
     liens.push(ligneLien('🙂', 'Avatars', '#/compte/avatars'));
-    // Nom de la ville à droite (si elle est choisie).
+    // Petite valeur à droite d'un lien (ville choisie, « ✅ abonné »).
+    const ajouterDetail = (lien, texte) => {
+      lien.querySelector('.compte-lien-fleche').before(h('span', { class: 'compte-lien-detail' }, texte));
+    };
     import('../../core/meteo.js')
       .then(({ villeDuFoyer }) => villeDuFoyer(contexte.supabase, membre.foyer_id))
-      .then((lieu) => {
-        if (lieu) lienMeteo.querySelector('.compte-lien-fleche').before(h('span', { class: 'compte-lien-detail' }, lieu.ville));
-      })
+      .then((lieu) => { if (lieu) ajouterDetail(lienMeteo, lieu.ville); })
       .catch(() => { /* pas encore de ville ou script SQL pas lancé */ });
-    if (liens.length) zone.append(h('nav', { class: 'carte compte-liens', 'aria-label': 'Réglages' }, ...liens));
+    if (lienCalendrier) {
+      Promise.resolve(contexte.supabase.from('flux_calendrier').select('user_id').maybeSingle())
+        .then(({ data }) => {
+          if (data) lienCalendrier.querySelector('.compte-lien-texte').append(h('span', { class: 'compte-lien-sous' }, '✅ abonné'));
+        })
+        .catch(() => { /* pas d'adresse d'abonnement */ });
+    }
 
     zone.append(
-      h('div', { class: 'carte' },
-        h('h3', {}, 'Mes informations'),
-        h('p', {}, h('strong', {}, 'Prénom affiché : '), membre.prenom_affiche || '—'),
-        h('p', {}, h('strong', {}, 'E-mail : '), utilisateur.email),
-        h('p', {}, h('strong', {}, 'Rôle : '), membre.role === 'admin' ? 'Administrateur' : 'Membre')
-      )
-    );
-
-    const champ1 = h('input', { type: 'password', id: 'mdp1', autocomplete: 'new-password', required: true });
-    const champ2 = h('input', { type: 'password', id: 'mdp2', autocomplete: 'new-password', required: true });
-    const bouton = h('button', { type: 'submit', class: 'bouton principal large' }, 'Changer le mot de passe');
-
-    zone.append(
-      h('form', {
-        class: 'carte',
-        onsubmit: async (ev) => {
-          ev.preventDefault();
-          if (champ1.value.length < LONGUEUR_MINIMALE) {
-            return message(`Le mot de passe doit faire au moins ${LONGUEUR_MINIMALE} caractères.`, 'erreur');
-          }
-          if (champ1.value !== champ2.value) {
-            return message('Les deux mots de passe ne sont pas identiques.', 'erreur');
-          }
-          bouton.disabled = true;
-          try {
-            await changerMotDePasse(champ1.value);
-            champ1.value = '';
-            champ2.value = '';
-            message('Mot de passe changé ✅', 'succes');
-          } catch (e) {
-            message(e.message, 'erreur');
-          } finally {
-            bouton.disabled = false;
-          }
-        },
-      },
-        h('h3', {}, 'Changer mon mot de passe'),
-        h('label', { for: 'mdp1' }, `Nouveau mot de passe (${LONGUEUR_MINIMALE} caractères minimum)`),
-        champ1,
-        h('label', { for: 'mdp2' }, 'Confirmer le nouveau mot de passe'),
-        champ2,
-        bouton
-      )
-    );
-
-    zone.append(
+      titreSection('Réglages'),
+      h('nav', { class: 'carte compte-liens', 'aria-label': 'Réglages' }, ...liens),
+      titreSection('Mes informations'),
+      h('div', { class: 'carte compte-infos' },
+        ligneInfo('Prénom affiché', membre.prenom_affiche || '—'),
+        ligneInfo('E-mail', utilisateur.email),
+        ligneInfo('Rôle', membre.role === 'admin' ? 'Administrateur' : 'Membre')
+      ),
+      titreSection('Sécurité'),
+      h('nav', { class: 'carte compte-liens', 'aria-label': 'Sécurité' },
+        ligneLien('🔑', 'Changer mon mot de passe', '#/compte/mot-de-passe')),
       h('button', {
-        class: 'bouton discret large',
+        class: 'compte-deconnexion',
         onclick: async () => { await seDeconnecter(); location.replace(location.pathname); },
       }, 'Se déconnecter')
     );
