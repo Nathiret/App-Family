@@ -392,7 +392,7 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
   font-size: 0.82rem; text-decoration: none; cursor: pointer;
 }
 .av-membre.choisi { color: var(--texte); font-weight: 700; }
-.av-membre-rond { display: block; border-radius: 50%; }
+.av-membre-rond { display: block; width: 46px; height: 46px; line-height: 0; flex: none; border-radius: 50%; }
 .av-membre.choisi .av-membre-rond { box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px #3E322B; }
 .av-membre-nom { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .av-ajouter { color: var(--accent); font-weight: 600; }
@@ -423,7 +423,7 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
   background: none; border: 0; padding: 0; font: inherit; font-size: 0.82rem; color: var(--greige-fonce); cursor: pointer;
 }
 .av-vignette.choisi { color: var(--texte); font-weight: 700; }
-.av-vignette-rond { display: block; width: 48px; height: 48px; border-radius: 50%; }
+.av-vignette-rond { display: block; width: 48px; height: 48px; line-height: 0; flex: none; border-radius: 50%; }
 .av-vignette.choisi .av-vignette-rond { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #3E322B; }
 
 /* Pastilles de couleur */

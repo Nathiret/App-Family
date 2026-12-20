@@ -16,7 +16,7 @@ import { h, vider } from '../../core/ui.js';
 import {
   avatar, dessinAvatar, reglagesAvatar, chargerFamille, signalerChangementAvatars,
   ageEffectif, ageFixe, ageDepuisNaissance,
-  AGES, COIFFURES, CHEVEUX, PEAUX, FONDS,
+  AGES, COIFFURES, CHEVEUX, PEAUX, FONDS, VETEMENTS,
 } from '../../core/avatar.js';
 
 // ---------- Réglages -------------------------------------------
@@ -112,9 +112,10 @@ function carteReglages({ lire, changer }) {
     // Barbe · Lunettes
     const options = [];
     if (age === 'adulte' || age === 'ado') {
-      options.push(
-        h('button', { type: 'button', class: `av-puce${r.barbe ? '' : ' choisi'}`, onclick: () => choisir({ barbe: false }) }, 'Sans barbe'),
-        h('button', { type: 'button', class: `av-puce${r.barbe ? ' choisi' : ''}`, onclick: () => choisir({ barbe: true }) }, 'Barbe'));
+      options.push(h('button', {
+        type: 'button', class: `av-puce${r.barbe ? ' choisi' : ''}`, 'aria-pressed': r.barbe ? 'true' : 'false',
+        onclick: () => choisir({ barbe: !r.barbe }),
+      }, 'Barbe'));
     }
     if (age !== 'bebe') {
       options.push(h('button', {
@@ -123,6 +124,9 @@ function carteReglages({ lire, changer }) {
       }, '👓 Lunettes'));
     }
     if (options.length) carte.append(section(age === 'adulte' || age === 'ado' ? 'Barbe · Lunettes' : 'Lunettes', ...options));
+
+    // Vêtements
+    carte.append(section('Vêtements', ...VETEMENTS.map((c) => colorer(pastilleCouleur(c, r.haut === c, () => choisir({ haut: c })), c))));
 
     // Fond
     carte.append(section('Fond', ...FONDS.map((f) => colorer(pastilleCouleur(f.fond, r.fond === f.fond, () => choisir({ fond: f.fond })), f.fond))));

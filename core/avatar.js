@@ -29,7 +29,9 @@ const BEBE_MOINS_DE_MOIS = 18;     // moins de 18 mois = bébé
 const ENFANT_MOINS_DE_ANS = 12;    // jusqu'à 11 ans = enfant
 const ADO_MOINS_DE_ANS = 18;       // jusqu'à 17 ans = ado, ensuite adulte
 
-export const CHEVEUX = ['#3B2A20', '#6B4632', '#A8743F', '#EDD58F', '#C7652F', '#8E8A86'];
+export const CHEVEUX = ['#3B2A20', '#6B4632', '#A8743F', '#C9A262', '#EDD58F', '#C7652F', '#8E8A86'];
+// Couleurs du vêtement (réglables séparément du fond).
+export const VETEMENTS = ['#7A9CC0', '#E59A8B', '#9DCB8A', '#C8B5E6', '#E0B55A', '#B8A798', '#3F5F82'];
 export const PEAUX = ['#F6D9C4', '#EDC3A3', '#D9A47E', '#B57A55', '#7E5238'];
 // fond = couleur du rond ; haut = couleur du vêtement qui va avec.
 export const FONDS = [
@@ -76,6 +78,7 @@ export const COIFFURES = [
   { id: 'carre', nom: 'Carré' },
   { id: 'long', nom: 'Long' },
   { id: 'boucles', nom: 'Bouclés' },
+  { id: 'frises', nom: 'Frisés' },
   { id: 'couettes', nom: 'Couettes' },
   { id: 'chignon', nom: 'Chignon' },
   { id: 'queue', nom: 'Queue' },
@@ -126,7 +129,7 @@ export function reglagesAvatar(personne, rang = 0) {
   const age = ageEffectif(personne);
   const coiffuresChoisies = COIFFURES.map((c) => c.id);
   const fondDefaut = FONDS[rang % FONDS.length].fond;
-  return {
+  const res = {
     age,
     coiffure: age === 'bebe' ? COIFFURE_BEBE : (coiffuresChoisies.includes(brut.coiffure) ? brut.coiffure : 'court'),
     cheveux: CHEVEUX.includes(brut.cheveux) ? brut.cheveux : CHEVEUX[1],
@@ -135,6 +138,9 @@ export function reglagesAvatar(personne, rang = 0) {
     lunettes: brut.lunettes === true && age !== 'bebe',
     fond: FONDS.some((f) => f.fond === brut.fond) ? brut.fond : fondDefaut,
   };
+  // Vêtement : celui qui est réglé, sinon celui assorti au fond (anciens avatars).
+  res.haut = VETEMENTS.includes(brut.haut) ? brut.haut : (FONDS.find((f) => f.fond === res.fond) || FONDS[0]).haut;
+  return res;
 }
 
 // ---------- Dessin ---------------------------------------------
@@ -164,6 +170,16 @@ function touffe(ronds, couleur) {
 
 // Ronds des cheveux bouclés : un nuage autour de la tête (fournis en
 // fonction du centre de la tête 32, 28).
+function ronsFrises() {
+  const ronds = [];
+  for (let angle = -25; angle <= 205; angle += 21) {
+    const a = (angle * Math.PI) / 180;
+    ronds.push([32 + 16.2 * Math.cos(a), 27 - 15.2 * Math.sin(a), 6.2]);
+  }
+  ronds.push([32, 13.5, 6.4]);
+  return ronds;
+}
+
 function ronsBoucles() {
   const ronds = [];
   for (let angle = -35; angle <= 215; angle += 25) {
@@ -177,7 +193,7 @@ function ronsBoucles() {
 /** Dessine le visage complet (SVG carré, rond) d'après des réglages complets. */
 export function dessinAvatar(r) {
   const age = AGES.find((x) => x.id === r.age) || AGES[0];
-  const haut = (FONDS.find((f) => f.fond === r.fond) || FONDS[0]).haut;
+  const haut = r.haut || (FONDS.find((f) => f.fond === r.fond) || FONDS[0]).haut;
   const [tx, ty, echelle] = age.tete;
   const [rx, ry] = age.forme;
   const idClip = `avatar-clip-${++compteurClip}`;
@@ -196,8 +212,10 @@ export function dessinAvatar(r) {
     tete.push(s('path', { d: 'M17.2 32c0-11.5 6-18 14.8-18s14.8 6.5 14.8 18c0 4.5 1 8 2.4 10.4-1 .8-2.4 1.2-4.2 1.2H19c-1.8 0-3.2-.4-4.2-1.2 1.4-2.4 2.4-5.9 2.4-10.4z', fill: cheveux }));
   } else if (r.coiffure === 'boucles') {
     tete.push(touffe(ronsBoucles(), cheveux));
+  } else if (r.coiffure === 'frises') {
+    tete.push(touffe(ronsFrises(), cheveux));
   } else if (r.coiffure === 'couettes') {
-    tete.push(touffe([[15.5, 27, 5]], cheveux), touffe([[48.5, 27, 5]], cheveux));
+    tete.push(touffe([[15.5, 25.5, 5]], cheveux), touffe([[48.5, 25.5, 5]], cheveux));
   } else if (r.coiffure === 'chignon') {
     tete.push(touffe([[32, 11.5, 5.6]], cheveux));
   } else if (r.coiffure === 'queue') {
@@ -228,6 +246,8 @@ export function dessinAvatar(r) {
     tete.push(s('path', { d: 'M19 30c1-9 6-14 13-14s12 5 13 14c-5-1-10-4-13-8-3 4-8 7-13 8z', fill: cheveux }));
   } else if (r.coiffure === 'boucles') {
     tete.push(touffe([[26, 21.5, 3.9], [32, 20.5, 4.2], [38, 21.5, 3.9]], cheveux));
+  } else if (r.coiffure === 'frises') {
+    tete.push(touffe([[24.5, 21.5, 4], [32, 20, 4.4], [39.5, 21.5, 4]], cheveux));
   } else if (r.coiffure === 'couettes') {
     tete.push(s('path', { d: 'M19.500 28.500c0-8.500 5.500-13 12.500-13s12.500 4.500 12.500 13c-3-3.500-7.500-5-12.500-5s-9.500 1.500-12.500 5z', fill: cheveux }));
   } else if (r.coiffure === 'chignon' || r.coiffure === 'queue') {
