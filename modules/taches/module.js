@@ -915,8 +915,16 @@ async function afficherFormulaire(zone, contexte, id) {
     } else {
       champHeure.value = rappelHeure || '';   // heure effacée : on garde la précédente
     }
+    // Seulement la phrase et les puces : la case de l'heure n'est pas
+    // redessinée (sur iPhone, la roue se fermait toute seule).
     dessinerRappel();
   });
+  // Lignes « 4 jours avant » et « À 20:00 » : créées une seule fois,
+  // puis montrées ou cachées.
+  const ligneAutre = h('div', { class: 'taches-intervalle' }, texteAutreJours, reglageRappelAutre.el);
+  const ligneHeure = h('div', { class: 'taches-rappel-ligne-heure' },
+    h('label', { class: 'taches-rappel-a', for: 'tache-rappel-heure' }, 'À'), champHeure);
+  zoneRappelReglages.append(ligneAutre, ligneHeure);
   const phraseRappel = h('p', { class: 'taches-aide taches-rappel-phrase' });
   const noteVeille = h('p', { class: 'taches-aide taches-rappel-phrase' });
   const carteRappel = h('section', { class: 'carte taches-carte taches-champs taches-carte-rappel' },
@@ -1008,16 +1016,16 @@ async function afficherFormulaire(zone, contexte, id) {
         onclick: () => choisirRappel(choix),
       }, choix.nom));
     }
-    vider(zoneRappelReglages);
-    if (echeance && rappelJours !== null) {
-      if (rappelAutre) {
-        texteAutreJours.textContent = `${rappelJours} jours avant`;
-        reglageRappelAutre.regler(rappelJours);
-        zoneRappelReglages.append(h('div', { class: 'taches-intervalle' }, texteAutreJours, reglageRappelAutre.el));
-      }
+    const avecRappel = !!echeance && rappelJours !== null;
+    zoneRappelReglages.style.display = avecRappel ? '' : 'none';
+    ligneAutre.style.display = avecRappel && rappelAutre ? '' : 'none';
+    if (avecRappel && rappelAutre) {
+      texteAutreJours.textContent = `${rappelJours} jours avant`;
+      reglageRappelAutre.regler(rappelJours);
+    }
+    // Jamais pendant qu'on fait tourner la roue de l'heure.
+    if (avecRappel && document.activeElement !== champHeure && champHeure.value !== (rappelHeure || '')) {
       champHeure.value = rappelHeure || '';
-      zoneRappelReglages.append(h('div', { class: 'taches-rappel-ligne-heure' },
-        h('span', { class: 'taches-intervalle-texte' }, 'À'), champHeure));
     }
     phraseRappel.textContent = texteRappel();
     noteVeille.textContent = echeance && rappelJours === 1 && caseImportante.checked

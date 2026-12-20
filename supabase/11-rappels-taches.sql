@@ -368,8 +368,11 @@ begin
      and t.echeance between v_jour - 1 and v_jour + 31
      and (t.assigne_a is null or t.assigne_a = g.user_id)
     cross join lateral (
+      -- « dans » se compte depuis le jour du rappel (et non depuis
+      -- l'heure de l'envoi) : un rappel de 23:58 envoyé à 00:00 dit
+      -- toujours « Aujourd'hui ».
       select (t.echeance - t.rappel_jours) + t.rappel_heure as declenche,
-             t.echeance - v_jour as dans
+             t.rappel_jours as dans
     ) d
     cross join lateral (
       select case d.dans when 0 then 'Aujourd’hui'
@@ -382,7 +385,9 @@ begin
     where g.rappel_tache_actif
       and p_maintenant >= d.declenche
       and p_maintenant <  d.declenche + v_fenetre_resume
-      and v_jour <= t.echeance              -- jamais après la date limite
+      -- jamais après la date limite (15 minutes de marge après minuit
+      -- pour un rappel de 23:45 à 23:59 envoyé au passage de 00:00)
+      and p_maintenant < (t.echeance + 1) + interval '15 minutes'
       -- tâche ajoutée ou modifiée APRÈS l'heure du rappel : ce
       -- rappel-là est passé (l'app l'écrit : « pas de rappel cette
       -- fois ») ; le rattrapage d'une heure ne sert qu'aux envois en retard

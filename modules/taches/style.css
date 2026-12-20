@@ -426,13 +426,18 @@ a.bouton { text-decoration: none; }
   gap: 0.4rem;
 }
 .taches-carte-rappel.sans-date .taches-rappel-puces { opacity: 0.45; }
-.taches-rappel-reglages:empty { display: none; }
 .taches-rappel-ligne-heure {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;     /* « À » juste à gauche de l'heure */
   gap: 0.6rem;
   margin-top: 0.7rem;
+}
+.taches-champs .taches-rappel-a {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--texte);
 }
 .taches-champs input.taches-rappel-heure {
   flex: none;
