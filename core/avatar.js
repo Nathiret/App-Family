@@ -79,6 +79,7 @@ export const COIFFURES = [
   { id: 'long', nom: 'Long' },
   { id: 'boucles', nom: 'Bouclés' },
   { id: 'frises', nom: 'Frisés' },
+  { id: 'bouclescourts', nom: 'Frisottis' },
   { id: 'couettes', nom: 'Couettes' },
   { id: 'chignon', nom: 'Chignon' },
   { id: 'queue', nom: 'Queue' },
@@ -172,11 +173,22 @@ function touffe(ronds, couleur) {
 // fonction du centre de la tête 32, 28).
 function ronsFrises() {
   const ronds = [];
-  for (let angle = -25; angle <= 205; angle += 21) {
+  for (let k = 0; k <= 10; k++) {
+    const angle = -25 + k * 23;
     const a = (angle * Math.PI) / 180;
     ronds.push([32 + 16.2 * Math.cos(a), 27 - 15.2 * Math.sin(a), 6.2]);
   }
   ronds.push([32, 13.5, 6.4]);
+  return ronds;
+}
+
+// Boucles courtes : un petit nuage serré, au ras de la tête (symétrique).
+function ronsBouclesCourtes() {
+  const ronds = [];
+  for (let k = 0; k <= 10; k++) {
+    const a = ((-10 + k * 20) * Math.PI) / 180;
+    ronds.push([32 + 13 * Math.cos(a), 29.5 - 13.4 * Math.sin(a), 4.4]);
+  }
   return ronds;
 }
 
@@ -214,6 +226,8 @@ export function dessinAvatar(r) {
     tete.push(touffe(ronsBoucles(), cheveux));
   } else if (r.coiffure === 'frises') {
     tete.push(touffe(ronsFrises(), cheveux));
+  } else if (r.coiffure === 'bouclescourts') {
+    tete.push(touffe(ronsBouclesCourtes(), cheveux));
   } else if (r.coiffure === 'couettes') {
     tete.push(touffe([[15.5, 25.5, 5]], cheveux), touffe([[48.5, 25.5, 5]], cheveux));
   } else if (r.coiffure === 'chignon') {
@@ -246,6 +260,8 @@ export function dessinAvatar(r) {
     tete.push(s('path', { d: 'M19 30c1-9 6-14 13-14s12 5 13 14c-5-1-10-4-13-8-3 4-8 7-13 8z', fill: cheveux }));
   } else if (r.coiffure === 'boucles') {
     tete.push(touffe([[26, 21.5, 3.9], [32, 20.5, 4.2], [38, 21.5, 3.9]], cheveux));
+  } else if (r.coiffure === 'bouclescourts') {
+    tete.push(touffe([[26.5, 21.5, 3.6], [32, 20.6, 3.8], [37.5, 21.5, 3.6]], cheveux));
   } else if (r.coiffure === 'frises') {
     tete.push(touffe([[24.5, 21.5, 4], [32, 20, 4.4], [39.5, 21.5, 4]], cheveux));
   } else if (r.coiffure === 'couettes') {

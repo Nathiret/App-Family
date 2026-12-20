@@ -166,7 +166,9 @@ export async function afficherAvatars(zone, contexte) {
     changer: enregistrer,
   });
   const carteApercu = h('div', { class: 'carte av-carte' }, apercu, reglages.el);
-  zone.append(rangee, carteApercu);
+  const zoneSuppr = h('div', { class: 'av-suppr' });
+  let confirmationSuppr = false;
+  zone.append(rangee, carteApercu, zoneSuppr);
 
   function dessinerRangee() {
     vider(rangee);
@@ -174,7 +176,7 @@ export async function afficherAvatars(zone, contexte) {
       const choisi = p === courant;
       rangee.append(h('button', {
         type: 'button', class: `av-membre${choisi ? ' choisi' : ''}`, 'aria-pressed': choisi ? 'true' : 'false',
-        onclick: () => { courant = p; choixId = p.id; dessinerTout(); },
+        onclick: () => { courant = p; choixId = p.id; confirmationSuppr = false; dessinerTout(); },
       },
       h('span', { class: 'av-membre-rond' }, avatar(p, 46)),
       h('span', { class: 'av-membre-nom' }, p.moi ? 'Moi' : p.prenom)));
@@ -189,7 +191,49 @@ export async function afficherAvatars(zone, contexte) {
     apercu.append(h('span', { class: 'av-grand' }, avatar(courant, 92)));
   }
 
+  // Suppression : seulement pour un enfant, discrète, avec confirmation.
+  function dessinerSuppression() {
+    vider(zoneSuppr);
+    if (courant.genre !== 'enfant') return;
+    if (!confirmationSuppr) {
+      zoneSuppr.append(h('button', {
+        type: 'button', class: 'av-suppr-lien', onclick: () => { confirmationSuppr = true; dessinerSuppression(); },
+      }, 'Supprimer ce membre'));
+      return;
+    }
+    const supprimer = h('button', { type: 'button', class: 'bouton av-suppr-oui' }, 'Supprimer');
+    const annuler = h('button', { type: 'button', class: 'bouton' }, 'Annuler');
+    annuler.addEventListener('click', () => { confirmationSuppr = false; dessinerSuppression(); });
+    supprimer.addEventListener('click', () => supprimerMembre(supprimer, annuler));
+    zoneSuppr.append(
+      h('p', { class: 'av-suppr-texte' }, `Supprimer ${courant.prenom}${nbsp}? Cette personne disparaîtra de la famille, du tableau de bord et des événements où elle était indiquée. C’est définitif.`),
+      h('div', { class: 'av-suppr-boutons' }, annuler, supprimer));
+  }
+
+  async function supprimerMembre(boutonOui, boutonNon) {
+    const cible = courant;
+    boutonOui.disabled = true;
+    boutonNon.disabled = true;
+    const { data, error } = await supabase.from('enfants').delete().eq('id', cible.id).select('id');
+    if (error || !data || !data.length) {
+      console.error(error || 'Aucune ligne supprimée');
+      boutonOui.disabled = false;
+      boutonNon.disabled = false;
+      message(`${cible.prenom} n’a pas pu être supprimé(e).`, 'erreur');
+      return;
+    }
+    famille.tous = famille.tous.filter((p) => p !== cible);
+    famille.enfants = famille.enfants.filter((p) => p !== cible);
+    courant = famille.tous[0];
+    choixId = courant ? courant.id : null;
+    confirmationSuppr = false;
+    signalerChangementAvatars();
+    message(`${cible.prenom} a été supprimé(e) de la famille.`, 'succes');
+    dessinerTout();
+  }
+
   function dessinerTout() {
+    dessinerSuppression();
     dessinerRangee();
     dessinerApercu();
     reglages.dessiner();
