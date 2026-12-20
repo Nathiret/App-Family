@@ -1397,14 +1397,14 @@ async function afficherFormulaire(zone, contexte, id, dateTouchee) {
       detail ? h('span', { class: 'cal-proposition-detail' }, detail) : null));
     if (dejaUtilises.length) {
       zonePropositions.append(h('div', { class: 'cal-proposition-section' }, 'Déjà utilisés'),
-        dejaUtilises.map((lieu) => {
+        ...dejaUtilises.map((lieu) => {
           const [nom, ...reste] = lieu.split(' · ');
           return ligneChoix('🕘', nom, reste.join(' · '), lieu);
         }));
     }
     if (adresses.length) {
       zonePropositions.append(h('div', { class: 'cal-proposition-section' }, 'Adresses'),
-        adresses.map((a) => ligneChoix('📍', a.titre, a.detail, a.valeur)));
+        ...adresses.map((a) => ligneChoix('📍', a.titre, a.detail, a.valeur)));
     }
     if (attribution) zonePropositions.append(h('div', { class: 'cal-proposition-attribution' }, 'Adresses © OpenStreetMap'));
     zonePropositions.hidden = !dejaUtilises.length && !adresses.length;
