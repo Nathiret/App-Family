@@ -6,6 +6,9 @@
 //    de la date prévue ou du jour où c'est fait)
 //  - Confiées à une personne ou à « Tous les deux »
 //  - Date limite, catégorie, tâche importante, notes
+//  - Rappel ⏰ (le jour même, la veille, 2 jours avant ou plus,
+//    à une heure précise) : envoyé par les alertes (script
+//    supabase/11-rappels-taches.sql)
 //  - Deux vues : « Mes tâches » (les miennes + celles à deux)
 //    et « Tout le foyer »
 //  - Rangées par date : En retard, Aujourd'hui, Demain, Cette
@@ -65,6 +68,22 @@ const phraseFrequence = (r, n) => (n === 1 ? r.chaque : `${r.tous} ${n} ${r.plus
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const JOURS_ABREGES = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 const JOURS_BOUTONS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+// Choix « Rappel » : nombre de jours avant la date limite.
+// « Autre… » règle de RAPPEL_AUTRE_MIN à RAPPEL_AUTRE_MAX jours
+// (30 au plus : même limite que la base).
+const RAPPELS = [
+  { id: 'aucun', nom: 'Aucun', jours: null },
+  { id: 'jour-meme', nom: 'Le jour même', jours: 0 },
+  { id: 'veille', nom: 'La veille', jours: 1 },
+  { id: 'deux-jours', nom: '2 jours avant', jours: 2 },
+  { id: 'autre', nom: 'Autre…', jours: null },
+];
+const RAPPEL_AUTRE_MIN = 3;
+const RAPPEL_AUTRE_MAX = 30;
+// Heure proposée d'office : le jour même, puis la veille ou avant.
+const RAPPEL_HEURE_JOUR_MEME = '09:00';
+const RAPPEL_HEURE_AVANT = '20:00';
 
 // Sections de la liste, dans l'ordre.
 const SECTIONS = [
@@ -135,7 +154,8 @@ const majuscule = (texte) => texte.charAt(0).toUpperCase() + texte.slice(1);
 //  Petits outils
 // -------------------------------------------------------------
 const COLONNES = 'id, titre, notes, categorie, assigne_a, echeance, importante, fait, fait_le, fait_par, ' +
-  'repetition, intervalle, jours_semaine, depuis_fait, serie_debut, precedente_id, cree_le';
+  'repetition, intervalle, jours_semaine, depuis_fait, serie_debut, precedente_id, cree_le, ' +
+  'rappel_jours, rappel_heure';
 
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 const categorie = (id) => CATEGORIES.find((c) => c.id === id) || null;
@@ -420,6 +440,7 @@ async function afficherListe(zone, contexte) {
       if (section !== 'faites') details.push(nomPersonne(t.assigne_a, moi));
     }
     if (t.repetition) details.push(`↻ ${texteRepetition(t)}`);
+    if (t.rappel_jours !== null && t.rappel_jours !== undefined && !t.fait) details.push('⏰');
     if (t.notes) details.push('📝');
     const cat = categorie(t.categorie);
 
@@ -671,6 +692,7 @@ async function afficherFormulaire(zone, contexte, id) {
     assigne_a: brouillon.assigne_a === undefined ? moi : brouillon.assigne_a,
     echeance: null, importante: !!brouillon.importante,
     repetition: null, intervalle: 1, jours_semaine: null, depuis_fait: false,
+    rappel_jours: null, rappel_heure: null,
   };
 
   // Valeurs en cours de saisie
@@ -681,6 +703,11 @@ async function afficherFormulaire(zone, contexte, id) {
   let jours = depart.jours_semaine && depart.jours_semaine.length ? [...depart.jours_semaine] : [];
   let joursChoisisALaMain = jours.length > 0;
   let depuisFait = !!depart.depuis_fait;
+  // Rappel : null = aucun, sinon nombre de jours avant la date limite.
+  let rappelJours = depart.rappel_jours === undefined ? null : depart.rappel_jours;
+  let rappelHeure = depart.rappel_heure ? String(depart.rappel_heure).slice(0, 5) : null;
+  let rappelAutre = rappelJours !== null && rappelJours >= RAPPEL_AUTRE_MIN;   // « Autre… » choisi
+  let heureChoisieALaMain = rappelHeure !== null;
   let modifie = false;
 
   // ---------- Titre -------------------------------------------
@@ -714,6 +741,11 @@ async function afficherFormulaire(zone, contexte, id) {
     if (!valeur && rep) {
       message('Une tâche qui revient a besoin d’une date. Choisis « Jamais » dans « Répéter » pour la retirer.');
       return;
+    }
+    if (!valeur && rappelJours !== null) {
+      rappelJours = null;
+      rappelAutre = false;
+      message('Rappel retiré : une tâche sans date n’a pas de rappel.');
     }
     modifie = true;
     if (joursActifs() && valeur) {
@@ -753,6 +785,7 @@ async function afficherFormulaire(zone, contexte, id) {
     for (const [p, actif] of [[puceAujourdhui, echeance === auj], [puceDemain, echeance === demain], [puceSans, !echeance]]) {
       p.setAttribute('aria-pressed', actif ? 'true' : 'false');
     }
+    dessinerRappel();   // le rappel dépend de la date
   }
 
   // ---------- Pour qui ----------------------------------------
@@ -767,7 +800,7 @@ async function afficherFormulaire(zone, contexte, id) {
         type: 'button',
         class: `taches-segment${actif ? ' actif' : ''}`,
         'aria-pressed': actif ? 'true' : 'false',
-        onclick: () => { assigne = idPersonne; modifie = true; dessinerPersonnes(); },
+        onclick: () => { assigne = idPersonne; modifie = true; dessinerPersonnes(); dessinerRappel(); },
       }, nomPersonne(idPersonne, moi)));
     }
   }
@@ -780,6 +813,7 @@ async function afficherFormulaire(zone, contexte, id) {
 
   const caseImportante = h('input', { type: 'checkbox', id: 'tache-importante' });
   caseImportante.checked = !!depart.importante;
+  caseImportante.addEventListener('change', () => dessinerRappel());
 
   // ---------- Répéter -----------------------------------------
   const choixRepetition = h('select', { id: 'tache-repetition' },
@@ -826,6 +860,7 @@ async function afficherFormulaire(zone, contexte, id) {
 
   function dessinerRepetition() {
     vider(zoneRepetition);
+    dessinerRappel();   // la phrase du rappel parle de la répétition
     const r = repetition(rep);
     if (!r.id) return;
     texteFrequence.textContent = phraseFrequence(r, intervalle);
@@ -857,6 +892,137 @@ async function afficherFormulaire(zone, contexte, id) {
       zoneRepetition.append(zoneJours);
     }
     zoneRepetition.append(ligneDepuisFait);
+  }
+
+  // ---------- Rappel ------------------------------------------
+  // Un seul rappel par tâche : le jour même, la veille, 2 jours
+  // avant ou « Autre… » (3 à 30 jours), à une heure précise.
+  // Il suit les tâches qui reviennent (recopié par la base).
+  const zonePucesRappel = h('div', { class: 'taches-rappel-puces', role: 'group', 'aria-label': 'Rappel' });
+  const zoneRappelReglages = h('div', { class: 'taches-rappel-reglages' });
+  const texteAutreJours = h('span', { class: 'taches-intervalle-texte' });
+  const reglageRappelAutre = compteur({
+    valeur: rappelAutre ? rappelJours : RAPPEL_AUTRE_MIN, min: RAPPEL_AUTRE_MIN, max: RAPPEL_AUTRE_MAX,
+    etiquette: 'de jours avant',
+    onChange: (v) => { rappelJours = v; modifie = true; dessinerRappel(); },
+  });
+  const champHeure = h('input', { type: 'time', id: 'tache-rappel-heure', class: 'taches-rappel-heure', step: 60 });
+  champHeure.addEventListener('change', () => {
+    if (/^\d{2}:\d{2}/.test(champHeure.value)) {
+      rappelHeure = champHeure.value.slice(0, 5);
+      heureChoisieALaMain = true;
+      modifie = true;
+    } else {
+      champHeure.value = rappelHeure || '';   // heure effacée : on garde la précédente
+    }
+    dessinerRappel();
+  });
+  const phraseRappel = h('p', { class: 'taches-aide taches-rappel-phrase' });
+  const noteVeille = h('p', { class: 'taches-aide taches-rappel-phrase' });
+  const carteRappel = h('section', { class: 'carte taches-carte taches-champs taches-carte-rappel' },
+    h('label', {}, 'Rappel'),
+    zonePucesRappel,
+    zoneRappelReglages,
+    phraseRappel,
+    noteVeille
+  );
+
+  function choisirRappel(choix) {
+    if (!echeance) return message('Choisis d’abord une date limite.');
+    modifie = true;
+    if (choix.id === 'aucun') {
+      rappelJours = null;
+      rappelAutre = false;
+    } else if (choix.id === 'autre') {
+      rappelAutre = true;
+      rappelJours = reglageRappelAutre.valeur;
+    } else {
+      rappelAutre = false;
+      rappelJours = choix.jours;
+    }
+    // Heure proposée d'office, tant qu'on ne l'a pas changée soi-même.
+    if (rappelJours !== null && (!heureChoisieALaMain || !rappelHeure)) {
+      rappelHeure = rappelJours === 0 ? RAPPEL_HEURE_JOUR_MEME : RAPPEL_HEURE_AVANT;
+    }
+    dessinerRappel();
+  }
+
+  /** À qui part le rappel : « Nathan », « Nathan et Charlotte ». */
+  function destinatairesRappel() {
+    if (assigne) return nomPersonne(assigne, moi);
+    const noms = personnes(moi).map((m) => nomPersonne(m.user_id, moi));
+    if (noms.length <= 1) return noms.join('') || TEXTE_TOUS;
+    return `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
+  }
+
+  /** « puis chaque dimanche », « puis à chaque fois »… */
+  function suiteRappel() {
+    if (!rep) return '';
+    const n = intervalle || 1;
+    if (rep === 'jour' && n === 1) return ', puis chaque jour';
+    if (rep === 'semaine' && !depuisFait && n === 1 && jours.length === 1) {
+      const index = (((jours[0] - 1 - rappelJours) % 7) + 7) % 7;
+      return `, puis chaque ${JOURS[index].toLowerCase()}`;
+    }
+    return ', puis à chaque fois';
+  }
+
+  function texteRappel() {
+    if (!echeance) return 'Choisis une date limite pour ajouter un rappel.';
+    if (rappelJours === null) return '';
+    const jour = ajouterJours(echeance, -rappelJours);
+    const maintenant = new Date();
+    const heureNow = `${deux(maintenant.getHours())}:${deux(maintenant.getMinutes())}`;
+    const momentPasse = `${jour} ${rappelHeure}` <= `${aujourdhui()} ${heureNow}`;
+    if (momentPasse) {
+      // Rappel déjà enregistré tel quel : il a eu lieu (ou était coupé).
+      const inchange = existante && existante.echeance === echeance
+        && existante.rappel_jours === rappelJours
+        && String(existante.rappel_heure || '').slice(0, 5) === rappelHeure;
+      return (inchange ? 'L’heure de ce rappel est passée.' : 'Ce moment est déjà passé\u00a0: pas de rappel cette fois.') +
+        (rep ? ` Il partira les prochaines fois, à ${destinatairesRappel()}.` : '');
+    }
+    const d = lireDate(jour);
+    const options = { weekday: 'long', day: 'numeric', month: 'short' };
+    if (d.getFullYear() !== maintenant.getFullYear()) options.year = 'numeric';
+    const quand = jour === aujourdhui() ? 'aujourd’hui'
+      : jour === ajouterJours(aujourdhui(), 1) ? 'demain'
+        : d.toLocaleDateString('fr-BE', options);
+    return `Rappel ${quand} à ${rappelHeure}${suiteRappel()}. ` +
+      `Envoyé à ${destinatairesRappel()}.`;
+  }
+
+  function dessinerRappel() {
+    const actif = rappelJours === null ? 'aucun'
+      : rappelAutre ? 'autre'
+        : (RAPPELS.find((r) => r.jours === rappelJours) || { id: 'autre' }).id;
+    carteRappel.classList.toggle('sans-date', !echeance);
+    vider(zonePucesRappel);
+    for (const choix of RAPPELS) {
+      const estActif = !!echeance && choix.id === actif;
+      zonePucesRappel.append(h('button', {
+        type: 'button',
+        class: `taches-puce${estActif ? ' actif' : ''}`,
+        'aria-pressed': estActif ? 'true' : 'false',
+        'aria-disabled': echeance ? 'false' : 'true',
+        onclick: () => choisirRappel(choix),
+      }, choix.nom));
+    }
+    vider(zoneRappelReglages);
+    if (echeance && rappelJours !== null) {
+      if (rappelAutre) {
+        texteAutreJours.textContent = `${rappelJours} jours avant`;
+        reglageRappelAutre.regler(rappelJours);
+        zoneRappelReglages.append(h('div', { class: 'taches-intervalle' }, texteAutreJours, reglageRappelAutre.el));
+      }
+      champHeure.value = rappelHeure || '';
+      zoneRappelReglages.append(h('div', { class: 'taches-rappel-ligne-heure' },
+        h('span', { class: 'taches-intervalle-texte' }, 'À'), champHeure));
+    }
+    phraseRappel.textContent = texteRappel();
+    noteVeille.textContent = echeance && rappelJours === 1 && caseImportante.checked
+      ? 'Pas répétée dans l’alerte «\u00a0veille au soir\u00a0».'
+      : '';
   }
 
   // ---------- Notes -------------------------------------------
@@ -905,6 +1071,9 @@ async function afficherFormulaire(zone, contexte, id) {
       intervalle: rep ? intervalle : 1,
       jours_semaine: joursFinal,
       depuis_fait: rep ? depuisFait : false,
+      // Rappel : seulement avec une date (la base le refuse sinon).
+      rappel_jours: date && rappelJours !== null ? rappelJours : null,
+      rappel_heure: date && rappelJours !== null ? rappelHeure : null,
     };
     // Le départ de la série (le « rythme ») est redonné seulement
     // si la date ou la répétition ont changé.
@@ -977,6 +1146,8 @@ async function afficherFormulaire(zone, contexte, id) {
       choixRepetition,
       zoneRepetition
     ),
+
+    carteRappel,
 
     h('section', { class: 'carte taches-carte taches-champs' },
       h('label', { for: 'tache-notes' }, 'Notes'),

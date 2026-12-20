@@ -19,8 +19,10 @@
 //  Sur iPhone, les alertes ne fonctionnent que dans l'app
 //  installée sur l'écran d'accueil (pas dans Safari).
 //
-//  Les alertes sont envoyées toutes les 15 minutes, à l'heure de
+//  Les alertes sont envoyées toutes les 5 minutes, à l'heure de
 //  Bruxelles, par la fonction serveur « alertes-envoi » (étape 5.5).
+//  « ⏰ Rappel de tâche » (colonne rappel_tache_actif) : script
+//  11-rappels-taches.sql (refonte R7).
 //
 //  Les textes affichés sont écrits directement ici : pour en
 //  changer un, cherche la phrase dans ce fichier et modifie-la.
@@ -34,7 +36,7 @@ const ATTENTE_MAX_MS = 10000;
 
 // ---------- Réglages de départ (mêmes valeurs que 05d-alertes-reglages.sql)
 const DEFAUTS = {
-  resume_actif: true, confie_actif: true, veille_actif: true, rappel_actif: true,
+  resume_actif: true, confie_actif: true, veille_actif: true, rappel_actif: true, rappel_tache_actif: true,
   heure_resume: '07:30', heure_veille: '20:00', weekend: false, afficher_titres: true,
 };
 const COLONNES_REGLAGES = Object.keys(DEFAUTS).join(', ');
@@ -328,6 +330,10 @@ export async function afficherAlertes(zone, contexte) {
         ligneReglage({
           icone: '📅', nom: 'Rappel d’événement', cle: 'rappel_actif',
           detail: 'Avant un événement, si tu as choisi un rappel dessus (15 min, 1 h ou la veille).',
+        }),
+        ligneReglage({
+          icone: '⏰', nom: 'Rappel de tâche', cle: 'rappel_tache_actif',
+          detail: 'À l’heure choisie sur une tâche (le jour même, la veille…). Coupé\u00a0: les tâches importantes restent dans la veille au soir.',
         })),
       h('section', { class: 'carte al-carte al-reglages' },
         h('div', { class: 'al-reglage' },
@@ -336,7 +342,7 @@ export async function afficherAlertes(zone, contexte) {
             h('span', { class: 'al-ligne-texte' },
               h('span', { class: 'al-reglage-nom' }, 'Aussi le week-end'),
               h('span', { class: 'al-ligne-detail' },
-                'Résumé et veille pour le samedi et le dimanche. Les rappels d’événements et les tâches confiées partent toujours.')),
+                'Résumé et veille pour le samedi et le dimanche. Les rappels et les tâches confiées partent toujours.')),
             interrupteur(reglages.weekend, 'Aussi le week-end', (v) => enregistrer({ weekend: v })))),
         h('div', { class: 'al-reglage' },
           h('div', { class: 'al-reglage-nom al-reglage-seul' }, 'Sur l’écran verrouillé'),
