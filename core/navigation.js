@@ -60,10 +60,13 @@ function afficherTitre(zoneTitre, m) {
 
 export function construireMenu(zoneMenu, fermerMenu) {
   vider(zoneMenu);
+  // Le tableau de bord et Mon compte ont leur place à part (haut et bas du menu).
   for (const m of modules) {
+    if (m.id === 'accueil' || m.id === 'compte') continue;
     zoneMenu.append(
       h('a', { href: `#/${m.id}`, class: 'menu-lien', 'data-id': m.id, onclick: fermerMenu },
-        h('span', { class: 'menu-icone', 'aria-hidden': 'true' }, m.icone || '•'),
+        h('span', { class: 'menu-icone', 'aria-hidden': 'true' },
+          m.icone_svg ? h('img', { src: m.icone_svg, alt: '', width: 30, height: 30 }) : (m.icone || '•')),
         h('span', {}, m.nom)
       )
     );
@@ -81,7 +84,7 @@ export function demarrerNavigation({ zoneEcran, zoneTitre, zoneMenu, zoneEntete,
     afficherTitre(zoneTitre, m);
     // Sur le tableau de bord, pas de bouton « maison » (on y est déjà).
     zoneEntete.classList.toggle('entete-accueil', m.id === 'accueil');
-    for (const lien of zoneMenu.querySelectorAll('.menu-lien')) {
+    for (const lien of zoneMenu.closest('.tiroir').querySelectorAll('[data-id]')) {
       lien.classList.toggle('actif', lien.dataset.id === m.id);
     }
     vider(zoneEcran);

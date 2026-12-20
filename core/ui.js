@@ -5,7 +5,7 @@
 //  vider()    : efface le contenu d'une zone
 //  message()  : petit message temporaire en bas de l'écran
 //  compteur() : petit réglage « − 2 + » (ex. nombre de personnes)
-//  icone()    : petite icône au trait (menu, maison, cloche)
+//  icone()    : petite icône au trait (menu, maison, cloche, chevron)
 //
 //  Sécurité : le texte est toujours inséré comme du texte simple
 //  (jamais comme du code HTML), ce qui empêche qu'un contenu saisi
@@ -43,12 +43,13 @@ export function vider(zone) {
 
 /**
  * Petite icône au trait (24 px) qui prend la couleur du texte.
- * Noms possibles : 'menu', 'maison', 'cloche'.
+ * Noms possibles : 'menu', 'maison', 'cloche', 'chevron'.
  */
 const TRACES = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   maison: 'M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10M10 19.5v-5h4v5',
   cloche: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
+  chevron: 'M9 6l6 6-6 6',
 };
 export function icone(nom, taille = 24) {
   const NS = 'http://www.w3.org/2000/svg';

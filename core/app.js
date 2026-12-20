@@ -114,19 +114,27 @@ function afficherApplication(utilisateur, membre) {
   const titre = h('h1', { class: 'titre-ecran' }, '');
   const menu = h('nav', { class: 'menu', 'aria-label': 'Menu principal' });
   const voile = h('div', { class: 'voile', onclick: fermerMenu });
+  // Menu latéral : bloc famille (→ tableau de bord) en haut, modules au milieu,
+  // carte « Mon compte » en bas (pas de bouton Se déconnecter ici : il est dans Mon compte).
+  const prenom = membre.prenom_affiche || utilisateur.email || '';
+  const initiale = ([...prenom][0] || '?').toUpperCase();
   const tiroir = h('aside', { class: 'tiroir', 'aria-hidden': 'true' },
-    h('div', { class: 'tiroir-entete' },
-      h('img', { src: 'icones/icone-192.png', alt: '', class: 'logo-petit' }),
-      h('div', {},
-        h('div', { class: 'tiroir-nom' }, NOM_APP),
-        h('div', { class: 'petit' }, membre.prenom_affiche || utilisateur.email)
-      )
+    h('a', { class: 'tiroir-entete', href: '#/accueil', 'data-id': 'accueil', onclick: fermerMenu },
+      h('span', { class: 'tiroir-logo', 'aria-hidden': 'true' },
+        h('img', { src: 'icones/modules/famille.svg', alt: '', width: 30, height: 30 })),
+      h('span', { class: 'tiroir-textes' },
+        h('span', { class: 'tiroir-nom' }, NOM_APP),
+        h('span', { class: 'tiroir-sous' }, 'Tableau de bord'))
     ),
     menu,
-    h('button', {
-      class: 'bouton discret large',
-      onclick: async () => { await seDeconnecter(); recommencer(); },
-    }, 'Se déconnecter')
+    h('a', { class: 'carte-compte', href: '#/compte', 'data-id': 'compte', onclick: fermerMenu },
+      // Provisoire : l'initiale du prénom (les vraies photos viendront plus tard).
+      h('span', { class: 'avatar-rond', 'aria-hidden': 'true' }, initiale),
+      h('span', { class: 'tiroir-textes' },
+        h('span', { class: 'tiroir-nom' }, prenom),
+        h('span', { class: 'tiroir-sous' }, 'Mon compte · réglages')),
+      icone('chevron', 20)
+    )
   );
 
   function ouvrirMenu() {
