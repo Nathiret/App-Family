@@ -9,6 +9,7 @@
 import { NOM_APP } from './config.js';
 import { supabase } from './supabase.js';
 import { h, vider, message, icone } from './ui.js';
+import { avatar, chargerFamille } from './avatar.js';
 import { sessionActuelle, seConnecter, seDeconnecter, chargerMembre, surChangementConnexion } from './auth.js';
 import { chargerModules, listeModules, construireMenu, demarrerNavigation, allerA } from './navigation.js';
 
@@ -118,6 +119,17 @@ function afficherApplication(utilisateur, membre) {
   // carte « Mon compte » en bas (pas de bouton Se déconnecter ici : il est dans Mon compte).
   const prenom = membre.prenom_affiche || utilisateur.email || '';
   const initiale = ([...prenom][0] || '?').toUpperCase();
+  // Rond de la carte « Mon compte » : l'initiale d'abord, puis le vrai avatar dès qu'il est lu.
+  const rondCompte = h('span', { class: 'avatar-rond', 'aria-hidden': 'true' }, initiale);
+  function majAvatarMenu() {
+    chargerFamille(supabase, utilisateur.id).then(({ adultes }) => {
+      const moi = adultes.find((a) => a.moi);
+      if (!moi) return;
+      vider(rondCompte);
+      rondCompte.classList.add('avatar-dessine');
+      rondCompte.append(avatar(moi, 44, 0));
+    }).catch((e) => console.warn('Menu : avatar indisponible', e));
+  }
   const tiroir = h('aside', { class: 'tiroir', 'aria-hidden': 'true' },
     h('a', { class: 'tiroir-entete', href: '#/accueil', 'data-id': 'accueil', onclick: fermerMenu },
       h('span', { class: 'tiroir-logo', 'aria-hidden': 'true' },
@@ -128,8 +140,7 @@ function afficherApplication(utilisateur, membre) {
     ),
     menu,
     h('a', { class: 'carte-compte', href: '#/compte', 'data-id': 'compte', onclick: fermerMenu },
-      // Provisoire : l'initiale du prénom (les vraies photos viendront plus tard).
-      h('span', { class: 'avatar-rond', 'aria-hidden': 'true' }, initiale),
+      rondCompte,
       h('span', { class: 'tiroir-textes' },
         h('span', { class: 'tiroir-nom' }, prenom),
         h('span', { class: 'tiroir-sous' }, 'Mon compte · réglages')),
@@ -162,6 +173,8 @@ function afficherApplication(utilisateur, membre) {
 
   racine.append(entete, voile, tiroir, ecran);
   construireMenu(menu, fermerMenu);
+  majAvatarMenu();
+  document.addEventListener('avatars-changes', majAvatarMenu);
 
   // Ce que chaque module reçoit pour travailler :
   const contexte = {

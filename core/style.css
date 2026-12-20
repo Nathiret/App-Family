@@ -274,6 +274,8 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
   font-weight: 700; font-size: 1.15rem;
 }
 
+.avatar-rond.avatar-dessine { background: none; }
+
 /* ---------- Tableau de bord ---------- */
 /* Son style est dans modules/accueil/style.css. */
 

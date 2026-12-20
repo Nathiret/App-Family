@@ -21,7 +21,7 @@
 
 import { h, vider } from '../../core/ui.js';
 import { NOM_APP } from '../../core/config.js';
-import { avatar } from '../../core/avatar.js';
+import { avatar, chargerFamille } from '../../core/avatar.js';
 import { planRadial, ecrirePastille } from '../../core/radial.js';
 import { niveauxContour } from '../../core/usage.js';
 import { meteoDuFoyer } from '../../core/meteo.js';
@@ -143,21 +143,12 @@ async function pastilleCalendrier(supabase, moi, aujourdhui) {
   return [`${quand}${e.heure ? ` · ${e.heure}` : ''}`, { ligne2: e.titre }];
 }
 
-// Personnes affichées au centre : moi, l'autre adulte, puis les enfants déjà nés.
+// Personnes affichées au centre : moi, l'autre adulte, puis les enfants déjà nés
+// (avec leur avatar, réglé dans Mon compte › Avatars).
 async function chargerPersonnes(supabase, moi, aujourdhui) {
-  const [m, e] = await Promise.all([
-    supabase.from('membres').select('user_id, prenom_affiche'),
-    supabase.from('enfants').select('id, prenom, naissance, ordre'),
-  ]);
-  if (m.error) throw m.error;
-  const adultes = [...m.data]
-    .sort((a, b) => (b.user_id === moi) - (a.user_id === moi))
-    .map((x) => ({ prenom: x.prenom_affiche || '' }));
-  const enfants = e.error ? [] : [...e.data]
-    .filter((x) => !x.naissance || x.naissance <= aujourdhui)   // pas encore né = pas encore affiché
-    .sort((a, b) => (a.ordre - b.ordre) || a.prenom.localeCompare(b.prenom, 'fr'))
-    .map((x) => ({ prenom: x.prenom }));
-  return [...adultes, ...enfants].slice(0, AVATARS_MAX);
+  const { adultes, enfants } = await chargerFamille(supabase, moi);
+  const nes = enfants.filter((x) => !x.naissance || x.naissance <= aujourdhui);   // pas encore né = pas encore affiché
+  return [...adultes, ...nes].slice(0, AVATARS_MAX);
 }
 
 // ---------- Le module ------------------------------------------
@@ -242,5 +233,6 @@ export default {
       if (document.visibilityState === 'visible') rafraichir();
     }
     document.addEventListener('visibilitychange', auRetour);
+
   },
 };

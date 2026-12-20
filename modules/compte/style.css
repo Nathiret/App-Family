@@ -373,3 +373,83 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 .meteo-proposition-detail { font-size: 0.85rem; color: var(--greige-fonce); }
 .meteo-vide { padding: 0.6rem 0.2rem; color: var(--greige-fonce); font-size: 0.95rem; }
 .meteo-note { margin: 0 0.4rem; }
+
+
+/* =============================================================
+   PAGES « AVATARS » ET « AJOUTER UN MEMBRE » (modules/compte/avatars.js)
+   ============================================================= */
+[hidden] { display: none !important; }
+
+/* Rangée des membres, en haut */
+.av-rangee {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  gap: 0.4rem; padding: 0.1rem 0.4rem 0.8rem;
+}
+.av-membre {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+  background: none; border: 0; padding: 0; font: inherit; color: var(--greige-fonce);
+  font-size: 0.82rem; text-decoration: none; cursor: pointer;
+}
+.av-membre.choisi { color: var(--texte); font-weight: 700; }
+.av-membre-rond { display: block; border-radius: 50%; }
+.av-membre.choisi .av-membre-rond { box-shadow: 0 0 0 2px var(--fond), 0 0 0 4px #3E322B; }
+.av-membre-nom { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av-ajouter { color: var(--accent); font-weight: 600; }
+.av-ajouter-rond {
+  width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%;
+  border: 2px dashed var(--anneau); display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; line-height: 1;
+}
+
+/* Carte d'aperçu et de réglages */
+.av-carte { padding: 0; overflow: hidden; }
+.av-apercu { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 0.8rem 0 0.7rem; }
+.av-grand { display: block; width: 92px; height: 92px; }
+.av-reglages { margin: 0; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.av-section { padding: 0.6rem 0.9rem 0.7rem; border-top: 1px solid var(--greige); }
+.av-section-titre { display: block; margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--greige-fonce); }
+.av-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.55rem; }
+.av-note { margin: 0.4rem 0 0; }
+.av-lien {
+  background: none; border: 0; padding: 0.4rem 0 0; font: inherit; font-size: 0.9rem;
+  color: var(--accent); font-weight: 600; text-align: left; cursor: pointer;
+}
+.av-personnaliser { padding: 0; font-size: 0.95rem; }
+
+/* Petits visages à choisir (taille · âge, coiffure) */
+.av-vignette {
+  display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+  background: none; border: 0; padding: 0; font: inherit; font-size: 0.82rem; color: var(--greige-fonce); cursor: pointer;
+}
+.av-vignette.choisi { color: var(--texte); font-weight: 700; }
+.av-vignette-rond { display: block; width: 48px; height: 48px; border-radius: 50%; }
+.av-vignette.choisi .av-vignette-rond { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #3E322B; }
+
+/* Pastilles de couleur */
+.av-couleur { background: none; border: 0; padding: 4px; margin: -4px; cursor: pointer; border-radius: 50%; }
+.av-couleur-rond { display: block; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 1px solid #E2D4C6; }
+.av-couleur.choisi .av-couleur-rond { border-color: transparent; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #3E322B; }
+
+/* Puces (barbe, lunettes) */
+.av-puce {
+  display: inline-flex; align-items: center; height: 34px; padding: 0 0.75rem; box-sizing: border-box;
+  border-radius: 999px; border: 1px solid #E2D4C6; background: var(--surface);
+  font: inherit; font-size: 0.9rem; color: var(--texte); white-space: nowrap; cursor: pointer;
+}
+.av-puce.choisi { background: #3E322B; border-color: #3E322B; color: var(--surface); }
+
+/* Ajouter un membre */
+.av-titre-grand { font-size: 1.4rem; margin-bottom: 0.8rem; }
+.av-deplie { border-top: 1px solid var(--greige); }
+.av-carte input[type="text"], .av-carte input[type="date"] { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 17px; }
+.av-explication { margin: 0.2rem 0.4rem 0; line-height: 1.4; }
+.av-barre {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem;
+  padding: 0.75rem 1rem calc(0.75rem + var(--bas, 0px));
+  background: var(--fond-voile); border-top: 1px solid var(--greige);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.av-barre-bouton { min-height: 50px; margin: 0; display: flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; }
+.av-carte + .av-explication { padding-bottom: 5.5rem; }

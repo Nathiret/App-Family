@@ -15,6 +15,8 @@
 //
 //  - Lien « 🌤️ Ville de la météo » (ville du tableau de bord,
 //    commune à la famille : page modules/compte/meteo.js)
+//  - Lien « 🙂 Avatars » (visage de chaque membre de la famille, et
+//    « Ajouter un membre » : page modules/compte/avatars.js)
 //
 //  Adresses :
 //    #/compte                            la page du compte
@@ -22,6 +24,7 @@
 //    #/compte/siri                       Siri (raccourcis de l'iPhone)
 //    #/compte/calendrier-iphone[/agenda] le calendrier de l'iPhone
 //    #/compte/meteo                      la ville de la météo
+//    #/compte/avatars[/ajouter]          les avatars, ajouter un membre
 // =============================================================
 
 import { h } from '../../core/ui.js';
@@ -59,6 +62,10 @@ export default {
       const { afficherMeteo } = await import('./meteo.js');
       return afficherMeteo(zone, contexte);
     }
+    if (sousPage === 'avatars') {
+      const page = await import('./avatars.js');
+      return origine === 'ajouter' ? page.afficherAjouterMembre(zone, contexte) : page.afficherAvatars(zone, contexte);
+    }
     if (sousPage === 'alertes') {
       const { afficherAlertes } = await import('./alertes.js');
       return afficherAlertes(zone, contexte);
@@ -88,6 +95,7 @@ export default {
     }
     const lienMeteo = ligneLien('🌤️', 'Ville de la météo', '#/compte/meteo');
     liens.push(lienMeteo);
+    liens.push(ligneLien('🙂', 'Avatars', '#/compte/avatars'));
     // Nom de la ville à droite (si elle est choisie).
     import('../../core/meteo.js')
       .then(({ villeDuFoyer }) => villeDuFoyer(contexte.supabase, membre.foyer_id))
