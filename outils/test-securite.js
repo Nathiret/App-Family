@@ -30,6 +30,7 @@ const TABLES = [
   'charges_recurrentes',
   'depenses',
   'plafonds_budget',
+  'notifications',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
