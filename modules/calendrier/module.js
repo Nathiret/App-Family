@@ -154,7 +154,7 @@ function prochaineHeurePleine() {
 
 /** Les fois où « ev » a lieu et touchent la période [de, a].
  *  Renvoie [{ debut, fin }] (dates texte). */
-function occurrences(ev, de, a) {
+export function occurrences(ev, de, a) {   // exportée : le tableau de bord s'en sert
   const duree = Math.max(0, ecartJours(ev.date_debut, ev.date_fin));
   const limite = ev.repetition_fin && ev.repetition_fin < a ? ev.repetition_fin : a;
   const resultat = [];

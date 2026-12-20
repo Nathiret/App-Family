@@ -270,30 +270,18 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
   font-weight: 700; font-size: 1.15rem;
 }
 
-/* ---------- Accueil ---------- */
-.bienvenue { padding: 0.4rem 0.2rem 0.8rem; }
-.tuiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+/* ---------- Tableau de bord ---------- */
+/* Son style est dans modules/accueil/style.css. */
+
+/* ---------- Avatars (ronds avec initiale, core/avatar.js) ---------- */
+.avatar {
+  flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--surface);
 }
-.tuile {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0.4rem;
-  min-height: 104px;
-  padding: 0.8rem;
-  background: var(--surface);
-  border: 1px solid var(--greige);
-  border-radius: var(--rayon);
-  box-shadow: var(--ombre);
-  color: var(--texte);
-  text-decoration: none;
-  font-weight: 600;
-  text-align: center;
-}
-.tuile:active { background: var(--accent-doux); }
-.tuile-icone { font-size: 2rem; }
 
 /* ---------- Message temporaire ---------- */
 .message {

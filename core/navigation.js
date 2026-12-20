@@ -82,6 +82,8 @@ export function demarrerNavigation({ zoneEcran, zoneTitre, zoneMenu, zoneEntete,
       return;
     }
     afficherTitre(zoneTitre, m);
+    // Le style des pages peut s'adapter au module affiché (ex. fond du tableau de bord).
+    document.documentElement.dataset.module = m.id;
     // Sur le tableau de bord, pas de bouton « maison » (on y est déjà).
     zoneEntete.classList.toggle('entete-accueil', m.id === 'accueil');
     for (const lien of zoneMenu.closest('.tiroir').querySelectorAll('[data-id]')) {

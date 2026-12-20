@@ -1,0 +1,112 @@
+/* =============================================================
+   TABLEAU DE BORD — style du module « accueil »
+   Les positions des bulles sont dans modules/accueil/module.js
+   (liste BULLES) ; ici, seulement l'apparence.
+   ============================================================= */
+
+/* Sur le tableau de bord, le fond est celui de l'en-tête et la
+   zone prend toute la largeur (le plan reste centré). */
+html[data-module="accueil"],
+html[data-module="accueil"] body { background: var(--fond-entete); }
+html[data-module="accueil"] .ecran {
+  max-width: none;
+  padding: 0 0 calc(1.5rem + var(--bas));
+}
+
+.tb { --tb-fond: var(--fond-entete); }
+
+/* ---------- Salutation ---------- */
+.tb-salut {
+  max-width: 390px;
+  margin: 0 auto;
+  padding: 16px 20px 4px;
+}
+.tb-salut h2 { margin: 0; font-size: 27px; font-weight: 700; line-height: 1.2; }
+.tb-date { margin-top: 2px; font-size: 16px; color: var(--greige-fonce); }
+.tb-meteo:not(:empty)::before { content: " · "; }
+
+/* ---------- Plan radial (390 × 660 px, réduit si l'écran est plus étroit) ---------- */
+.tb-plan { position: relative; width: 390px; height: 660px; margin: 0 auto; }
+.tb-interieur {
+  position: absolute; left: 0; top: 0;
+  width: 390px; height: 660px;
+  transform-origin: 0 0;
+}
+.tb-constellation { position: absolute; left: 0; top: 0; }
+
+/* ---------- Bulles ---------- */
+.tb-bulle {
+  position: absolute;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  transform: translateX(-50%);
+  color: inherit; text-decoration: none;
+}
+a.tb-bulle:active .tb-cercle { transform: scale(0.96); }
+
+.tb-cercle {
+  display: flex; align-items: center; justify-content: center;
+  width: 84px; height: 84px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(90, 60, 40, 0.10);
+  transition: transform 0.12s;
+}
+.tb-icone { display: block; width: 56px; height: 56px; }
+.tb-icone img, .tb-icone svg { display: block; width: 100%; height: 100%; }
+/* Maison et Infos : même fond que la page qu'elle ouvre. */
+.tb-cercle-page { background: var(--fond); }
+
+/* Contours : fin (peu utilisé), épais, doublé (très utilisé). */
+.tb-f1 { border: 1px solid #E6D8CA; }
+.tb-f2 { border: 3px solid #D8C1AA; }
+.tb-f3 {
+  border: 2px solid #C9AE94;
+  box-shadow: 0 0 0 4px var(--tb-fond), 0 0 0 6px #D9C3AD, 0 6px 16px rgba(90, 60, 40, 0.12);
+}
+
+.tb-nom { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.tb-nom.petit { font-size: 14px; }
+
+/* ---------- Pilules de résumé ---------- */
+.tb-pastille {
+  display: inline-flex; align-items: baseline;
+  max-width: 164px; min-height: 22px;
+  padding: 5px 10px;
+  border: 1px solid #E5D7C9; border-radius: 999px;
+  background: #FBF7F2; color: #6B5E54;
+  font-size: 12.5px; line-height: 1; white-space: nowrap;
+}
+.tb-pastille.cache { visibility: hidden; }
+.tb-pastille-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tb-pastille-fin { flex: none; margin-left: 0.35em; }
+.tb-pastille.po { background: var(--pilule-orange-fond); border-color: var(--pilule-orange-bord); color: var(--pilule-orange-texte); }
+.tb-pastille.pg { background: var(--pilule-verte-fond); border-color: var(--pilule-verte-bord); color: var(--pilule-verte-texte); }
+
+/* ---------- Module absent du registre : bulle grisée « Bientôt » ---------- */
+.tb-bulle.bientot .tb-cercle { background: #F1E9E0; border-color: #E6D8CA; box-shadow: none; }
+.tb-bulle.bientot .tb-icone { opacity: 0.45; }
+.tb-bulle.bientot .tb-nom { color: var(--greige-fonce); }
+.tb-bulle.bientot .tb-pastille {
+  background: transparent; border-style: dashed; color: var(--greige-fonce);
+}
+
+/* ---------- Centre : la maison de la famille ---------- */
+.tb-centre {
+  position: absolute; left: 121px; top: 188px;
+  width: 148px; height: 148px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid #E3D3C3;
+  box-shadow: 0 0 0 6px var(--tb-fond), 0 0 0 7px #E6D7C8, 0 8px 22px rgba(90, 60, 40, 0.12);
+}
+.tb-centre img { display: block; width: 62px; height: 62px; }
+.tb-centre-nom {
+  max-width: 112px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.06em;
+  text-align: center; text-transform: uppercase; line-height: 1.2;
+}
+.tb-avatars {
+  position: absolute; left: 140px; top: 318px; width: 110px;
+  display: flex; justify-content: center; align-items: flex-end;
+}
