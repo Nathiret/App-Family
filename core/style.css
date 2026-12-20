@@ -26,6 +26,12 @@
   --profil-fond: #F3EAE0;   /* carte Mon compte (menu)            */
   --profil-bord: #E6D8CA;
   --anneau-doux: #D9C3AD;   /* second cercle, plus clair          */
+  --bord-champ: #E2D4C6;    /* bord des champs, puces et boutons  */
+  --separateur: #F0E6DB;    /* trait fin entre deux lignes        */
+  --titre-section: #8C7B6E; /* « AUJOURD'HUI », « FRUITS… »       */
+  --onglets-fond: #EDE2D6;  /* fond des onglets « Mes … | Tout »  */
+  --puce-active: #3E322B;   /* filtre ou choix sélectionné        */
+  --fleche: #B5A393;        /* petite flèche › des lignes         */
 
   /* Pilules de résumé (tableau de bord) */
   --pilule-orange-fond: #FCE7D4;
@@ -36,7 +42,9 @@
   --pilule-verte-texte: #3B6131;
 
   /* Formes */
-  --rayon: 20px;
+  --rayon: 20px;            /* cartes                             */
+  --rayon-liste: 22px;      /* listes (tâches, articles…)         */
+  --rayon-champ: 14px;      /* champs et petits boutons           */
   --ombre: 0 2px 10px rgba(90, 60, 40, 0.06);
 
   /* Zones de sécurité de l'iPhone (encoche, barre du bas) */
@@ -99,11 +107,12 @@ input, select, textarea {
   font: inherit;
   font-size: 17px;            /* évite le zoom automatique de l'iPhone */
   padding: 0.8rem 0.9rem;
-  border: 1px solid var(--greige-moyen);
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
+  background: var(--surface);
   color: var(--texte);
 }
+input::placeholder, textarea::placeholder { color: var(--titre-section); opacity: 1; }
 input:focus, select:focus, textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -118,7 +127,7 @@ input:focus, select:focus, textarea:focus {
   min-height: 52px;
   padding: 0.7rem 1.2rem;
   border-radius: 16px;
-  border: 1px solid var(--greige-moyen);
+  border: 1px solid var(--bord-champ);
   background: var(--surface);
   color: var(--texte);
   font: inherit;
@@ -127,6 +136,7 @@ input:focus, select:focus, textarea:focus {
 }
 .bouton.principal { background: var(--accent); border-color: var(--accent); color: #fff; }
 .bouton.discret { background: transparent; color: var(--greige-fonce); }
+a.bouton { text-decoration: none; }
 .bouton.large { width: 100%; margin-top: 1rem; }
 .bouton:disabled { opacity: 0.6; }
 .bouton:active { transform: scale(0.98); }
@@ -317,14 +327,14 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--greige);
-  border-radius: var(--rayon);
+  border-radius: var(--rayon-liste);
   box-shadow: var(--ombre);
   overflow: hidden;
 }
 .glisse-ligne {
   position: relative;
   overflow: hidden;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .glisse-ligne:first-child { border-top: none; }
 .glisse-avant {
@@ -334,8 +344,8 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  min-height: 46px;
-  padding: 0.35rem 0.8rem;
+  min-height: 52px;
+  padding: 0.35rem 0.9rem;
   border: none;
   background: var(--surface);
   color: inherit;
@@ -374,9 +384,9 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
   display: inline-flex;
   align-items: center;
   height: 42px;
-  border: 1px solid var(--greige-moyen);
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
+  background: var(--surface);
   overflow: hidden;
 }
 .compteur-bouton {

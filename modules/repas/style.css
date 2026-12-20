@@ -20,8 +20,8 @@ a.bouton { text-decoration: none; }
   position: relative;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--greige-moyen);
-  border-radius: 12px;
+  border: 1px solid var(--bord-champ);
+  border-radius: var(--rayon-champ);
   background: var(--surface);
   cursor: pointer;
 }
@@ -69,7 +69,7 @@ a.bouton { text-decoration: none; }
 /* ---------- Jours ---------- */
 .repas-jours { transition: opacity 0.15s; }
 .repas-jours.charge { opacity: 0.45; pointer-events: none; }
-.repas-jour { margin-bottom: 0.75rem; }
+.repas-jour { margin-bottom: 1.1rem; }
 .repas-jour.passe { opacity: 0.7; }
 .repas-jour-entete {
   display: flex;
@@ -77,16 +77,18 @@ a.bouton { text-decoration: none; }
   justify-content: space-between;
   gap: 0.5rem;
   min-height: 28px;
-  margin: 0 0 0.25rem 0.3rem;
+  margin: 0 0.1rem 0.4rem 0.4rem;
 }
 .repas-jour-titre {
   display: flex;
   align-items: center;
   gap: 0.45rem;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  color: var(--greige-fonce);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
 }
 .repas-jour.aujourdhui .repas-jour-titre { color: var(--accent); }
 .repas-badge {
@@ -94,8 +96,10 @@ a.bouton { text-decoration: none; }
   border-radius: 999px;
   background: var(--accent);
   color: #fff;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .repas-ajout-midi {
   min-height: 28px;
@@ -114,17 +118,17 @@ a.bouton { text-decoration: none; }
 .repas-carte {
   background: var(--surface);
   border: 1px solid var(--greige);
-  border-radius: var(--rayon);
+  border-radius: var(--rayon-liste);
   box-shadow: var(--ombre);
   overflow: hidden;
 }
-.repas-jour.aujourdhui .repas-carte { border-color: var(--greige-moyen); }
+.repas-jour.aujourdhui .repas-carte { border-color: var(--anneau-doux); }
 
 /* Un créneau : « Midi » | plats | « + » */
 .repas-creneau {
   display: grid;
   grid-template-columns: 3.3rem minmax(0, 1fr) 44px;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .repas-creneau:first-child { border-top: none; }
 .repas-creneau-nom {
@@ -162,7 +166,7 @@ a.bouton { text-decoration: none; }
   top: 50%;
   width: 28px;
   height: 28px;
-  border: 1.5px solid var(--greige-moyen);
+  border: 1.5px solid var(--bord-champ);
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
@@ -187,7 +191,7 @@ a.bouton { text-decoration: none; }
   box-shadow: none;
   background: transparent;
 }
-.repas-plats .glisse-ligne { border-top-color: var(--accent-doux); }
+.repas-plats .glisse-ligne { border-top-color: var(--separateur); }
 .repas-ligne .glisse-avant {
   min-height: 46px;
   gap: 0.55rem;
@@ -205,7 +209,7 @@ a.bouton { text-decoration: none; }
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--accent-doux);
   display: flex;
   align-items: center;
@@ -272,7 +276,7 @@ a.bouton { text-decoration: none; }
   margin: 0 auto;
   padding: 0 1rem calc(0.8rem + var(--bas));
   background: var(--surface);
-  border-radius: 20px 20px 0 0;
+  border-radius: 22px 22px 0 0;
   box-shadow: 0 -4px 24px rgba(59, 55, 49, 0.15);
   transform: translateY(105%);
   transition: transform 0.24s ease;
@@ -301,7 +305,7 @@ a.bouton { text-decoration: none; }
   justify-content: space-between;
   gap: 0.8rem;
   min-height: 56px;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .repas-reglage-texte { display: flex; flex-direction: column; font-weight: 500; line-height: 1.25; }
 .repas-reglage-aide { font-size: 0.78rem; font-weight: 400; color: var(--greige-fonce); }
@@ -309,7 +313,7 @@ a.bouton { text-decoration: none; }
   display: flex;
   gap: 0.5rem;
   padding-top: 0.7rem;
-  border-top: 1px solid var(--greige);
+  border-top: 1px solid var(--separateur);
 }
 .repas-panneau-boutons .bouton { flex: 1; min-height: 46px; padding: 0.4rem 0.6rem; font-size: 0.95rem; }
 .repas-panneau-ok { min-height: 48px; margin-top: 0.6rem; }
@@ -320,13 +324,13 @@ a.bouton { text-decoration: none; }
   display: inline-block;
   margin: -0.3rem 0 0.3rem;
   padding: 0.3rem 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
   text-decoration: none;
-  color: var(--greige-fonce);
+  color: var(--accent);
 }
 .repas-choix-titre { font-size: 1.15rem; margin: 0 0 0.1rem 0.2rem; }
 .repas-choix-quand { margin: 0 0 0.6rem 0.2rem; }
-.repas-choix-quand + input { height: 42px; padding: 0 0.7rem; }
+.repas-choix-quand + input { height: 44px; padding: 0 0.85rem; }
 
 .repas-libre:empty { display: none; }
 .repas-libre-bouton {
@@ -338,7 +342,7 @@ a.bouton { text-decoration: none; }
   margin-top: 0.5rem;
   padding: 0.35rem 0.8rem 0.35rem 0.5rem;
   border: 1.5px dashed var(--greige-moyen);
-  border-radius: 12px;
+  border-radius: var(--rayon-champ);
   background: var(--accent-doux);
   color: var(--texte);
   font: inherit;
@@ -367,23 +371,29 @@ a.bouton { text-decoration: none; }
   flex: none;
   white-space: nowrap;
   min-height: 34px;
-  padding: 0.25rem 0.8rem;
+  padding: 0.25rem 0.85rem;
   border-radius: 999px;
-  border: 1px solid var(--greige-moyen);
+  border: 1px solid var(--bord-champ);
   background: var(--surface);
   color: var(--texte);
   font: inherit;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   cursor: pointer;
 }
-.repas-puce.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.repas-puce.actif { background: var(--puce-active); border-color: var(--puce-active); color: var(--surface); }
 .repas-puce:active { transform: scale(0.97); }
 
-.repas-groupe { margin-bottom: 0.8rem; }
+.repas-groupe { margin-bottom: 1.1rem; }
 .repas-groupe-titre {
-  font-size: 0.85rem;
-  color: var(--greige-fonce);
-  margin: 0 0 0.25rem 0.3rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0.4rem 0.5rem;
+  font-size: 0.76rem;          /* 13 px */
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
 }
 .repas-choix-liste {
   list-style: none;
@@ -391,11 +401,11 @@ a.bouton { text-decoration: none; }
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--greige);
-  border-radius: var(--rayon);
+  border-radius: var(--rayon-liste);
   box-shadow: var(--ombre);
   overflow: hidden;
 }
-.repas-choix-liste li + li { border-top: 1px solid var(--greige); }
+.repas-choix-liste li + li { border-top: 1px solid var(--separateur); }
 .repas-choix-ligne {
   display: flex;
   align-items: center;
@@ -416,7 +426,7 @@ a.bouton { text-decoration: none; }
   flex: none;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--accent-doux);
   display: flex;
   align-items: center;
@@ -441,8 +451,8 @@ a.bouton { text-decoration: none; }
   min-height: 56px;
   margin-bottom: 0.9rem;
   padding: 0.45rem 0.9rem 0.45rem 0.7rem;
-  border: 1px solid var(--accent);
-  border-radius: var(--rayon);
+  border: 1px solid var(--anneau);
+  border-radius: var(--rayon-liste);
   background: var(--surface);
   box-shadow: var(--ombre);
   color: var(--texte);
@@ -453,7 +463,7 @@ a.bouton { text-decoration: none; }
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--accent);
   display: flex;
   align-items: center;
@@ -467,8 +477,8 @@ a.bouton { text-decoration: none; }
   width: 9px;
   height: 9px;
   margin-right: 0.2rem;
-  border-right: 2.5px solid var(--greige-fonce);
-  border-top: 2.5px solid var(--greige-fonce);
+  border-right: 2.5px solid var(--fleche);
+  border-top: 2.5px solid var(--fleche);
   transform: rotate(45deg);
 }
 
@@ -518,11 +528,11 @@ a.bouton { text-decoration: none; }
   padding: 0;
   background: var(--surface);
   border: 1px solid var(--greige);
-  border-radius: var(--rayon);
+  border-radius: var(--rayon-liste);
   box-shadow: var(--ombre);
   overflow: hidden;
 }
-.repas-article + .repas-article { border-top: 1px solid var(--greige); }
+.repas-article + .repas-article { border-top: 1px solid var(--separateur); }
 .repas-article-bouton {
   display: flex;
   align-items: center;

@@ -13,7 +13,7 @@ a.bouton { text-decoration: none; }
   display: flex;
   gap: 0.5rem;
   align-items: stretch;
-  margin-bottom: 0.6rem;
+  margin-bottom: 0.75rem;
 }
 .cal-vues {
   flex: 1;
@@ -22,14 +22,14 @@ a.bouton { text-decoration: none; }
   grid-template-columns: 1fr 1fr;
   gap: 3px;
   padding: 3px;
-  border-radius: 12px;
-  background: var(--accent-doux);
+  border-radius: 14px;
+  background: var(--onglets-fond);
 }
 .cal-vue {
   min-height: 38px;
   padding: 0 0.3rem;
   border: none;
-  border-radius: 9px;
+  border-radius: 11px;
   background: transparent;
   color: var(--greige-fonce);
   font: inherit;
@@ -41,7 +41,7 @@ a.bouton { text-decoration: none; }
 .cal-vue.actif {
   background: var(--surface);
   color: var(--texte);
-  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.12);
 }
 /* « + » dessiné avec deux petits traits (toujours bien centré) */
 .cal-plus {
@@ -52,7 +52,7 @@ a.bouton { text-decoration: none; }
   height: 44px;
   padding: 0;
   font-size: 0;
-  border-radius: 12px;
+  border-radius: var(--rayon-champ);
 }
 .cal-plus::before,
 .cal-plus::after {
@@ -72,10 +72,10 @@ a.bouton { text-decoration: none; }
 .cal-mois {
   background: var(--surface);
   border: 1px solid var(--greige);
-  border-radius: var(--rayon);
+  border-radius: var(--rayon-liste);
   box-shadow: var(--ombre);
-  padding: 0.35rem 0.4rem 0;
-  margin-bottom: 0.9rem;
+  padding: 0.4rem 0.45rem 0;
+  margin-bottom: 1.1rem;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -98,7 +98,7 @@ a.bouton { text-decoration: none; }
   flex: none;
   min-height: 30px;
   padding: 0 0.65rem;
-  border: 1px solid var(--greige-moyen);
+  border: 1px solid var(--bord-champ);
   border-radius: 999px;
   background: var(--surface);
   color: var(--accent);
@@ -143,7 +143,8 @@ a.bouton { text-decoration: none; }
   text-align: center;
   font-size: 0.7rem;
   font-weight: 600;
-  color: var(--greige-moyen);
+  letter-spacing: 0.04em;
+  color: var(--titre-section);
   line-height: 1.6;
 }
 .cal-grille { touch-action: pan-y; }
@@ -211,30 +212,33 @@ a.bouton { text-decoration: none; }
 
 /* ---------- Agenda ---------- */
 .cal-separation-mois {
-  margin: 1.1rem 0 0.5rem 0.3rem;
-  font-size: 1rem;
+  margin: 1.4rem 0 0.7rem 0.4rem;
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--texte);
 }
-.cal-jour-bloc { margin-bottom: 0.8rem; }
+.cal-jour-bloc { margin-bottom: 1.1rem; }
 .cal-jour-titre {
   display: flex;
   align-items: baseline;
-  gap: 0.45rem;
-  margin: 0 0 0.25rem 0.3rem;
-  font-size: 0.85rem;
+  flex-wrap: wrap;
+  gap: 0 0.45rem;
+  margin: 0 0.4rem 0.5rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  color: var(--greige-fonce);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
 }
 .cal-jour-bloc.aujourdhui .cal-jour-titre { color: var(--accent); }
-.cal-jour-sous-titre { font-weight: 400; color: var(--greige-moyen); }
+.cal-jour-sous-titre { font-weight: 500; color: var(--greige-moyen); }
 .cal-jour-bloc.passe .glisse-liste { opacity: 0.75; }
 
 /* Une ligne : heure | icône | titre + détails */
 .cal-ligne .glisse-avant {
-  min-height: 50px;
-  gap: 0.55rem;
-  padding: 0.4rem 0.8rem 0.4rem 0.7rem;
+  min-height: 52px;
+  gap: 0.6rem;
+  padding: 0.4rem 0.9rem 0.4rem 0.8rem;
 }
 .cal-heure {
   flex: none;
@@ -271,7 +275,7 @@ a.bouton { text-decoration: none; }
   overflow: hidden;
 }
 .cal-details {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--greige-fonce);
   line-height: 1.35;
   white-space: nowrap;
@@ -289,10 +293,10 @@ a.bouton { text-decoration: none; }
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 46px;
+  min-height: 50px;
   padding: 0 0.9rem;
-  border: 1px dashed var(--greige-moyen);
-  border-radius: var(--rayon);
+  border: 1.5px dashed var(--greige-moyen);
+  border-radius: var(--rayon-liste);
   background: transparent;
   color: var(--greige-fonce);
   font: inherit;
@@ -363,9 +367,9 @@ a.bouton { text-decoration: none; }
   display: inline-block;
   margin: -0.3rem 0 0.3rem;
   padding: 0.3rem 0;
-  font-size: 0.95rem;
+  font-size: 1rem;
   text-decoration: none;
-  color: var(--greige-fonce);
+  color: var(--accent);
 }
 .cal-formulaire-titre { font-size: 1.15rem; margin: 0 0 0.6rem 0.2rem; }
 .cal-carte { padding: 0.8rem 0.9rem 0.85rem; }
@@ -399,14 +403,14 @@ a.bouton { text-decoration: none; }
   grid-template-columns: repeat(var(--colonnes, 3), auto);
   gap: 3px;
   padding: 3px;
-  border-radius: 12px;
-  background: var(--accent-doux);
+  border-radius: 14px;
+  background: var(--onglets-fond);
 }
 .cal-segment {
   min-height: 38px;
   padding: 0 0.3rem;
   border: none;
-  border-radius: 9px;
+  border-radius: 11px;
   background: transparent;
   color: var(--greige-fonce);
   font: inherit;
@@ -420,7 +424,7 @@ a.bouton { text-decoration: none; }
 .cal-segment.actif {
   background: var(--surface);
   color: var(--texte);
-  box-shadow: 0 1px 3px rgba(59, 55, 49, 0.12);
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.12);
 }
 
 /* Concerne : un bouton par enfant (plusieurs possibles) */
@@ -433,16 +437,16 @@ a.bouton { text-decoration: none; }
 .cal-enfant {
   min-height: 38px;
   padding: 0 1rem;
-  border: 1px solid var(--greige-moyen);
+  border: 1px solid var(--bord-champ);
   border-radius: 999px;
-  background: #fff;
+  background: var(--surface);
   color: var(--texte);
   font: inherit;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
 }
-.cal-enfant.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cal-enfant.actif { background: var(--puce-active); border-color: var(--puce-active); color: var(--surface); }
 .cal-enfant:active { transform: scale(0.97); }
 
 /* Case « Journée entière » */
@@ -530,14 +534,14 @@ a.bouton { text-decoration: none; }
   min-height: 36px;
   padding: 0.25rem 0.6rem;
   border-radius: 999px;
-  border: 1px solid var(--greige-moyen);
+  border: 1px solid var(--bord-champ);
   background: var(--surface);
   color: var(--texte);
   font: inherit;
   font-size: 0.92rem;
   cursor: pointer;
 }
-.cal-puce.actif { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cal-puce.actif { background: var(--puce-active); border-color: var(--puce-active); color: var(--surface); }
 .cal-puce:active { transform: scale(0.97); }
 .cal-champs .cal-puce-date {
   position: relative;
