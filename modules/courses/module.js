@@ -76,6 +76,7 @@ export default {
   id: 'courses',
   nom: 'Courses',
   icone: '🛒',
+  icone_svg: 'icones/modules/courses.svg',   // icône dessinée (en-tête de l'écran)
   ordre: 2,
 
   async afficher(zone, contexte) {

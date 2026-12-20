@@ -22,6 +22,8 @@
   --erreur: #B23E31;
   --succes: #5E7A55;
   --pastille: #E0533D;      /* pastille rouge (cloche)            */
+  --anneau: #C9AE94;        /* cercle autour de l'icône du titre  */
+  --anneau-doux: #D9C3AD;   /* second cercle, plus clair          */
 
   /* Pilules de résumé (tableau de bord) */
   --pilule-orange-fond: #FCE7D4;
@@ -145,17 +147,42 @@ input:focus, select:focus, textarea:focus {
 .connexion h1 { text-align: center; margin-bottom: 0.4rem; }
 .logo { display: block; width: 84px; height: 84px; border-radius: 20px; margin: 0.5rem auto 1rem; }
 
-/* ---------- En-tête ---------- */
+/* ---------- En-tête : ☰ 🏠 | icône + titre | 🔔 ---------- */
 .entete {
   position: sticky; top: 0; z-index: 10;
-  display: flex; align-items: center; gap: 0.4rem;
-  padding: calc(0.4rem + var(--haut)) 0.6rem 0.4rem;
+  display: grid; grid-template-columns: 96px 1fr 96px; align-items: center;
+  min-height: calc(56px + var(--haut));
+  padding: var(--haut) 6px 0;
   background: rgba(252, 249, 245, 0.94);   /* = --fond-entete */
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--greige);
 }
-.titre-ecran { font-size: 1.2rem; margin: 0; }
+.entete-gauche { display: flex; }
+.entete-droite { display: flex; justify-content: flex-end; }
+.entete-bouton {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0;
+  border: none; background: transparent;
+  color: var(--texte); text-decoration: none;
+  border-radius: 12px; cursor: pointer;
+}
+.entete-bouton:active { background: var(--accent-doux); }
+.entete-accueil .entete-lien-accueil { display: none; }   /* sur le tableau de bord */
+
+.titre-ecran {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin: 0; font-size: 18px; font-weight: 600; text-align: center; white-space: nowrap;
+}
+.titre-bulle {
+  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; flex: none;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--anneau);
+  box-shadow: 0 0 0 2px var(--fond-entete), 0 0 0 3.5px var(--anneau-doux);
+}
+.titre-bulle img { display: block; width: 24px; height: 24px; }
 
 /* ---------- Zone principale ---------- */
 .ecran {

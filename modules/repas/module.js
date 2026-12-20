@@ -247,6 +247,7 @@ export default {
   id: 'repas',
   nom: 'Repas',
   icone: '🍽️',
+  icone_svg: 'icones/modules/repas.svg',   // icône dessinée (en-tête de l'écran)
   ordre: 3,
 
   async afficher(zone, contexte) {

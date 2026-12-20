@@ -16,7 +16,7 @@ import { h } from '../../core/ui.js';
 
 export default {
   id: 'accueil',       // nom technique (= nom du dossier)
-  nom: 'Accueil',      // nom affiché dans le menu
+  nom: 'Tableau de bord',   // nom affiché dans le menu et en haut de l'écran
   icone: '🏡',         // icône affichée dans le menu
   ordre: 1,            // position dans le menu (1 = en haut)
 

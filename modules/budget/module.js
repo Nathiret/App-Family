@@ -549,6 +549,7 @@ export default {
   id: 'budget',
   nom: 'Budget',
   icone: '💶',
+  icone_svg: 'icones/modules/budget.svg',   // icône dessinée (en-tête de l'écran)
   ordre: 7,
 
   async afficher(zone, contexte) {

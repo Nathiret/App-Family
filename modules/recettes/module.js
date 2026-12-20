@@ -382,6 +382,7 @@ export default {
   id: 'recettes',
   nom: 'Recettes',
   icone: '📖',
+  icone_svg: 'icones/modules/recettes.svg',   // icône dessinée (en-tête de l'écran)
   ordre: 4,
 
   async afficher(zone, contexte) {

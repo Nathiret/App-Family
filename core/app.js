@@ -8,7 +8,7 @@
 
 import { NOM_APP } from './config.js';
 import { supabase } from './supabase.js';
-import { h, vider, message } from './ui.js';
+import { h, vider, message, icone } from './ui.js';
 import { sessionActuelle, seConnecter, seDeconnecter, chargerMembre, surChangementConnexion } from './auth.js';
 import { chargerModules, listeModules, construireMenu, demarrerNavigation, allerA } from './navigation.js';
 
@@ -138,9 +138,17 @@ function afficherApplication(utilisateur, membre) {
     tiroir.setAttribute('aria-hidden', 'true');
   }
 
+  // En-tête : ☰ + 🏠 à gauche, titre (avec l'icône du module) au centre, cloche à droite.
   const entete = h('header', { class: 'entete' },
-    h('button', { class: 'bouton-icone', 'aria-label': 'Ouvrir le menu', onclick: ouvrirMenu }, '☰'),
-    titre
+    h('div', { class: 'entete-gauche' },
+      h('button', { class: 'entete-bouton', 'aria-label': 'Ouvrir le menu', onclick: ouvrirMenu }, icone('menu')),
+      h('a', { class: 'entete-bouton entete-lien-accueil', href: '#/accueil', 'aria-label': 'Tableau de bord' }, icone('maison'))
+    ),
+    titre,
+    h('div', { class: 'entete-droite' },
+      // Provisoire : la cloche ouvre les réglages d'alertes (la page Notifications viendra plus tard).
+      h('a', { class: 'entete-bouton', href: '#/compte/alertes', 'aria-label': 'Alertes' }, icone('cloche'))
+    )
   );
   const ecran = h('main', { class: 'ecran', id: 'ecran' });
 
@@ -158,7 +166,7 @@ function afficherApplication(utilisateur, membre) {
     message,
   };
 
-  demarrerNavigation({ zoneEcran: ecran, zoneTitre: titre, zoneMenu: menu, contexte });
+  demarrerNavigation({ zoneEcran: ecran, zoneTitre: titre, zoneMenu: menu, zoneEntete: entete, contexte });
 }
 
 // Recharge proprement la page (retour à l'écran de connexion).

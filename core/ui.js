@@ -5,6 +5,7 @@
 //  vider()    : efface le contenu d'une zone
 //  message()  : petit message temporaire en bas de l'écran
 //  compteur() : petit réglage « − 2 + » (ex. nombre de personnes)
+//  icone()    : petite icône au trait (menu, maison, cloche)
 //
 //  Sécurité : le texte est toujours inséré comme du texte simple
 //  (jamais comme du code HTML), ce qui empêche qu'un contenu saisi
@@ -38,6 +39,29 @@ export function h(balise, attributs = {}, ...enfants) {
 
 export function vider(zone) {
   while (zone.firstChild) zone.removeChild(zone.firstChild);
+}
+
+/**
+ * Petite icône au trait (24 px) qui prend la couleur du texte.
+ * Noms possibles : 'menu', 'maison', 'cloche'.
+ */
+const TRACES = {
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  maison: 'M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10M10 19.5v-5h4v5',
+  cloche: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
+};
+export function icone(nom, taille = 24) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  const reglages = {
+    viewBox: '0 0 24 24', width: taille, height: taille, fill: 'none', stroke: 'currentColor',
+    'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  };
+  for (const [cle, valeur] of Object.entries(reglages)) svg.setAttribute(cle, String(valeur));
+  const trace = document.createElementNS(NS, 'path');
+  trace.setAttribute('d', TRACES[nom] || '');
+  svg.append(trace);
+  return svg;
 }
 
 let minuteurMessage = null;

@@ -45,6 +45,19 @@ function moduleDepuisAdresse() {
   return modules.find((m) => m.id === id) || modules[0];
 }
 
+// Titre de l'en-tête : petite bulle avec l'icône dessinée du module
+// (champ « icone_svg » de son module.js, s'il en a une) + son nom.
+function afficherTitre(zoneTitre, m) {
+  vider(zoneTitre);
+  if (m.icone_svg) {
+    zoneTitre.append(
+      h('span', { class: 'titre-bulle', 'aria-hidden': 'true' },
+        h('img', { src: m.icone_svg, alt: '', width: 24, height: 24 }))
+    );
+  }
+  zoneTitre.append(h('span', {}, m.nom));
+}
+
 export function construireMenu(zoneMenu, fermerMenu) {
   vider(zoneMenu);
   for (const m of modules) {
@@ -57,7 +70,7 @@ export function construireMenu(zoneMenu, fermerMenu) {
   }
 }
 
-export function demarrerNavigation({ zoneEcran, zoneTitre, zoneMenu, contexte }) {
+export function demarrerNavigation({ zoneEcran, zoneTitre, zoneMenu, zoneEntete, contexte }) {
   async function afficher() {
     const m = moduleDepuisAdresse();
     if (!m) {
@@ -65,7 +78,9 @@ export function demarrerNavigation({ zoneEcran, zoneTitre, zoneMenu, contexte })
       zoneEcran.append(h('p', { class: 'vide' }, 'Aucun module actif.'));
       return;
     }
-    zoneTitre.textContent = m.nom;
+    afficherTitre(zoneTitre, m);
+    // Sur le tableau de bord, pas de bouton « maison » (on y est déjà).
+    zoneEntete.classList.toggle('entete-accueil', m.id === 'accueil');
     for (const lien of zoneMenu.querySelectorAll('.menu-lien')) {
       lien.classList.toggle('actif', lien.dataset.id === m.id);
     }

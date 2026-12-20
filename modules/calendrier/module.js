@@ -370,6 +370,7 @@ export default {
   id: 'calendrier',
   nom: 'Calendrier',
   icone: '📅',
+  icone_svg: 'icones/modules/calendrier.svg',   // icône dessinée (en-tête de l'écran)
   ordre: 6,
 
   async afficher(zone, contexte) {

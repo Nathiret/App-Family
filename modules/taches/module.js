@@ -249,6 +249,7 @@ export default {
   id: 'taches',
   nom: 'Tâches',
   icone: '✅',
+  icone_svg: 'icones/modules/taches.svg',   // icône dessinée (en-tête de l'écran)
   ordre: 5,
 
   async afficher(zone, contexte) {
