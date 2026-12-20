@@ -187,7 +187,7 @@ export async function afficherAvatars(zone, contexte) {
       h('span', { class: 'av-membre-nom' }, p.moi ? 'Moi' : p.prenom)));
     }
     rangee.append(h('a', { class: 'av-membre av-ajouter', href: '#/compte/avatars/ajouter' },
-      h('span', { class: 'av-ajouter-rond', 'aria-hidden': 'true' }, '+'),
+      h('span', { class: 'av-ajouter-rond', 'aria-hidden': 'true' }),   // « + » dessiné en CSS (bien centré)
       h('span', { class: 'av-membre-nom' }, 'Ajouter')));
   }
 

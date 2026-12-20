@@ -439,10 +439,18 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
 .av-membre-nom { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .av-ajouter { color: var(--accent); font-weight: 600; }
 .av-ajouter-rond {
+  position: relative;
   width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%;
-  border: 2px dashed var(--anneau); display: flex; align-items: center; justify-content: center;
-  font-size: 1.5rem; line-height: 1;
+  border: 2px dashed var(--anneau);
 }
+/* « + » dessiné : deux barres centrées exactement dans le rond */
+.av-ajouter-rond::before,
+.av-ajouter-rond::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 16px; height: 2.5px; border-radius: 2px;
+  background: currentColor; transform: translate(-50%, -50%);
+}
+.av-ajouter-rond::after { transform: translate(-50%, -50%) rotate(90deg); }
 
 /* Carte d'aperçu et de réglages */
 .av-carte { padding: 0; overflow: hidden; }

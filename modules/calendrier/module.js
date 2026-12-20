@@ -419,9 +419,10 @@ function iconeDuJour() {
   });
   texte.textContent = String(new Date().getDate());
   svg.append(
-    el('rect', { x: 8, y: 12, width: 48, height: 44, rx: 8, fill: '#FFF8EF' }),
-    el('path', { d: 'M8 26V20a8 8 0 0 1 8-8h32a8 8 0 0 1 8 8v6z', fill: '#E6765F' }),
-    el('path', { d: 'M20 7v10M44 7v10' }),
+    // (dessin descendu de 0,5 pour être centré dans la bulle)
+    el('rect', { x: 8, y: 12.5, width: 48, height: 44, rx: 8, fill: '#FFF8EF' }),
+    el('path', { d: 'M8 26.5V20.5a8 8 0 0 1 8-8h32a8 8 0 0 1 8 8v6z', fill: '#E6765F' }),
+    el('path', { d: 'M20 7.5v10M44 7.5v10' }),
     texte);
   return svg;
 }

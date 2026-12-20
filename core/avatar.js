@@ -229,7 +229,8 @@ export function dessinAvatar(r) {
   } else if (r.coiffure === 'bouclescourts') {
     tete.push(touffe(ronsBouclesCourtes(), cheveux));
   } else if (r.coiffure === 'couettes') {
-    tete.push(touffe([[15.5, 25.5, 5]], cheveux), touffe([[48.5, 25.5, 5]], cheveux));
+    // couettes accrochées haut sur la tête (de chaque côté, au-dessus des oreilles)
+    tete.push(touffe([[16, 23, 5]], cheveux), touffe([[48, 23, 5]], cheveux));
   } else if (r.coiffure === 'chignon') {
     tete.push(touffe([[32, 11.5, 5.6]], cheveux));
   } else if (r.coiffure === 'queue') {
@@ -306,8 +307,10 @@ export function dessinAvatar(r) {
     viewBox: '0 0 64 64', width: '100%', height: '100%', fill: 'none', stroke: CONTOUR,
     'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
   },
-  s('defs', {}, s('clipPath', { id: idClip }, s('circle', { cx: 32, cy: 32, r: 31 }))),
-  s('circle', { cx: 32, cy: 32, r: 31, fill: r.fond, stroke: 'none' }),
+  // Le fond remplit tout le carré (r = 32) : aucun liseré transparent
+  // entre le dessin et l'anneau blanc quand les ronds se chevauchent.
+  s('defs', {}, s('clipPath', { id: idClip }, s('circle', { cx: 32, cy: 32, r: 32 }))),
+  s('circle', { cx: 32, cy: 32, r: 32, fill: r.fond, stroke: 'none' }),
   s('g', { 'clip-path': `url(#${idClip})` },
     s('path', { d: age.corps, fill: haut }),
     cou,
@@ -322,7 +325,10 @@ export function dessinAvatar(r) {
  */
 export function avatar(personne, taille = 34, rang = 0) {
   const place = (personne && Number.isInteger(personne.rang)) ? personne.rang : rang;
-  const el = h('span', { class: 'avatar', 'aria-hidden': 'true' }, dessinAvatar(reglagesAvatar(personne, place)));
+  const reglages = reglagesAvatar(personne, place);
+  const el = h('span', { class: 'avatar', 'aria-hidden': 'true' }, dessinAvatar(reglages));
+  el.style.background = reglages.fond;   // même couleur que le rond : pas de liseré au bord
+  el.style.overflow = 'hidden';
   el.style.width = `${taille}px`;
   el.style.height = `${taille}px`;
   // Forme réglée ici aussi (pas seulement dans core/style.css) : le rond
