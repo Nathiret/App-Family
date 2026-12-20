@@ -1,0 +1,95 @@
+/* =============================================================
+   PAGES RADIALES (tableau de bord, Maison et Infos)
+   Chargé par core/radial.js. Les positions des bulles sont dans
+   le module.js de chaque page (liste BULLES).
+   ============================================================= */
+
+/* Pas de marge de colonne : le plan reste centré sur toute la largeur. */
+html[data-module="accueil"] .ecran,
+html[data-module="maison"] .ecran {
+  max-width: none;
+  padding: 0 0 calc(1.5rem + var(--bas));
+}
+
+.rd { --rd-fond: var(--fond); }
+
+/* ---------- Haut de page (salutation ou titre) ---------- */
+.rd-tete { max-width: 390px; margin: 0 auto; padding: 16px 20px 4px; }
+.rd-tete h2 { margin: 0; font-size: 27px; font-weight: 700; line-height: 1.2; }
+.rd-sous { margin-top: 2px; font-size: 16px; color: var(--greige-fonce); }
+.rd-sous-famille { margin-top: 4px; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* ---------- Plan (390 × 660 px, réduit si l'écran est plus étroit) ---------- */
+.rd-plan { position: relative; width: 390px; height: 660px; margin: 0 auto; }
+.rd-interieur { position: absolute; left: 0; top: 0; width: 390px; height: 660px; transform-origin: 0 0; }
+.rd-constellation { position: absolute; left: 0; top: 0; }
+
+/* ---------- Bulles ---------- */
+.rd-bulle {
+  position: absolute;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  transform: translateX(-50%);
+  color: inherit; text-decoration: none;
+}
+a.rd-bulle:active .rd-cercle { transform: scale(0.96); }
+.rd-cercle {
+  display: flex; align-items: center; justify-content: center;
+  width: 84px; height: 84px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(90, 60, 40, 0.10);
+  transition: transform 0.12s;
+}
+.rd-icone { display: block; width: 56px; height: 56px; }
+.rd-icone img, .rd-icone svg { display: block; width: 100%; height: 100%; }
+.rd-cercle-page { background: var(--fond); }   /* Maison et Infos : fond de sa page */
+
+/* Contours selon l'usage (core/usage.js) : fin, épais, doublé. */
+.rd-f1 { border: 1px solid #E6D8CA; }
+.rd-f2 { border: 3px solid #D8C1AA; }
+.rd-f3 {
+  border: 2px solid #C9AE94;
+  box-shadow: 0 0 0 4px var(--rd-fond), 0 0 0 6px #D9C3AD, 0 6px 16px rgba(90, 60, 40, 0.12);
+}
+
+.rd-nom { font-size: 16px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+
+/* ---------- Pilules de résumé ---------- */
+.rd-pastille {
+  display: inline-flex; flex-direction: column; align-items: center;
+  max-width: 164px;
+  padding: 4px 10px;
+  border: 1px solid #E5D7C9; border-radius: 999px;
+  background: #FBF7F2; color: #6B5E54;
+  font-size: 12.5px; line-height: 1.25; white-space: nowrap;
+}
+.rd-pastille.deux-lignes { border-radius: 14px; padding: 4px 11px; }
+.rd-pastille.cache { visibility: hidden; }
+.rd-pastille-ligne { display: flex; max-width: 100%; min-width: 0; }
+.rd-pastille-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rd-pastille-fin { flex: none; margin-left: 0.35em; }
+.rd-pastille.po { background: var(--pilule-orange-fond); border-color: var(--pilule-orange-bord); color: var(--pilule-orange-texte); }
+.rd-pastille.pg { background: var(--pilule-verte-fond); border-color: var(--pilule-verte-bord); color: var(--pilule-verte-texte); }
+
+/* ---------- Section pas encore construite : grisée « Bientôt » ---------- */
+.rd-bulle.bientot .rd-cercle { background: #F1E9E0; border: 1px solid #E6D8CA; box-shadow: none; }
+.rd-bulle.bientot .rd-icone { opacity: 0.45; }
+.rd-bulle.bientot .rd-nom { color: var(--greige-fonce); }
+.rd-bulle.bientot .rd-pastille { background: transparent; border-style: dashed; color: var(--greige-fonce); }
+
+/* ---------- Centre ---------- */
+.rd-centre {
+  position: absolute; left: 121px; top: 188px;
+  width: 148px; height: 148px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid #E3D3C3;
+  box-shadow: 0 0 0 6px var(--rd-fond), 0 0 0 7px #E6D7C8, 0 8px 22px rgba(90, 60, 40, 0.12);
+}
+.rd-centre img { display: block; width: 62px; height: 62px; }
+.rd-centre-nom {
+  max-width: 112px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.06em;
+  text-align: center; text-transform: uppercase; line-height: 1.2;
+}

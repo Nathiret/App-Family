@@ -184,7 +184,7 @@ input:focus, select:focus, textarea:focus {
   border: 2px solid var(--anneau);
   box-shadow: 0 0 0 2px var(--fond-entete), 0 0 0 3.5px var(--anneau-doux);
 }
-.titre-bulle img { display: block; width: 24px; height: 24px; }
+.titre-bulle img, .titre-bulle svg { display: block; width: 24px; height: 24px; }
 
 /* ---------- Zone principale ---------- */
 .ecran {
@@ -248,7 +248,11 @@ body.menu-ouvert .tiroir { transform: translateX(0); }
 }
 .menu-lien.actif, .menu-lien:active { background: var(--accent-doux); }
 .menu-icone { flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; }
-.menu-icone img { width: 30px; height: 30px; }
+.menu-icone img, .menu-icone svg { width: 30px; height: 30px; }
+/* Section rangée dans un groupe (ex. Budget commun sous Maison et Infos) */
+.menu-lien.menu-enfant { padding-left: 46px; }
+.menu-enfant .menu-icone { width: 26px; height: 26px; }
+.menu-enfant .menu-icone img, .menu-enfant .menu-icone svg { width: 26px; height: 26px; }
 
 /* Carte « Mon compte » en bas du menu */
 .carte-compte {

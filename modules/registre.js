@@ -20,6 +20,21 @@ export const MODULES_ACTIFS = [
   'recettes',
   'taches',
   'calendrier',
+  'maison',
   'budget',
   'compte',
 ];
+
+// =============================================================
+//  GROUPES
+// =============================================================
+//  Un module rangé dans un groupe apparaît en retrait sous ce
+//  groupe dans le menu (ex. Budget commun sous Maison et Infos).
+//  Une ligne par module :   'module': 'groupe',
+//  (Sa bulle sur la page du groupe se règle dans le fichier
+//  modules/<groupe>/module.js, liste BULLES.)
+// =============================================================
+
+export const GROUPES = {
+  budget: 'maison',
+};

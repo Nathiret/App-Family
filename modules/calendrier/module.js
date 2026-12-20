@@ -365,12 +365,41 @@ function nomsEnfants(ids) {
   return etat.enfants.filter((e) => (ids || []).includes(e.id)).map((e) => e.prenom);
 }
 
+/**
+ * Icône du calendrier avec le jour du mois d'aujourd'hui (même
+ * dessin que icones/modules/calendrier.svg, qui reste en secours).
+ */
+function iconeDuJour() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (nom, attributs) => {
+    const x = document.createElementNS(NS, nom);
+    for (const [cle, valeur] of Object.entries(attributs)) x.setAttribute(cle, String(valeur));
+    return x;
+  };
+  const svg = el('svg', {
+    viewBox: '0 0 64 64', fill: 'none', stroke: '#6B4A3A', 'stroke-width': 2.4,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  });
+  const texte = el('text', {
+    x: 32, y: 49.5, 'text-anchor': 'middle', 'font-family': '-apple-system,"SF Pro Text","Segoe UI",Arial,sans-serif',
+    'font-size': 20, 'font-weight': 700, fill: '#6B4A3A', stroke: 'none',
+  });
+  texte.textContent = String(new Date().getDate());
+  svg.append(
+    el('rect', { x: 8, y: 12, width: 48, height: 44, rx: 8, fill: '#FFF8EF' }),
+    el('path', { d: 'M8 26V20a8 8 0 0 1 8-8h32a8 8 0 0 1 8 8v6z', fill: '#E6765F' }),
+    el('path', { d: 'M20 7v10M44 7v10' }),
+    texte);
+  return svg;
+}
+
 
 export default {
   id: 'calendrier',
   nom: 'Calendrier',
   icone: '📅',
-  icone_svg: 'icones/modules/calendrier.svg',   // icône dessinée (en-tête de l'écran)
+  icone_svg: 'icones/modules/calendrier.svg',   // icône dessinée (secours)
+  icone_dessin: iconeDuJour,                     // icône avec le jour d'aujourd'hui
   ordre: 6,
 
   async afficher(zone, contexte) {

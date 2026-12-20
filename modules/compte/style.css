@@ -340,3 +340,36 @@ input.siri-champ-copie { margin-top: 0.5rem; padding: 0.55rem 0.7rem; font-size:
   white-space: nowrap;
 }
 .siri-aide-note { margin: 0; padding-top: 0.6rem; border-top: 1px solid var(--greige); line-height: 1.35; }
+
+/* ---------- Lien de réglage : petite valeur à droite (ex. « Uccle ») ---------- */
+.compte-lien-detail { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--greige-fonce); font-size: 0.95rem; }
+
+/* ---------- Page « Ville de la météo » (meteo.js) ---------- */
+.meteo-actuelle { display: flex; align-items: center; gap: 0.75rem; }
+.meteo-actuelle-icone { font-size: 1.5rem; flex: none; }
+.meteo-actuelle-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.meteo-temps { font-size: 0.9rem; color: var(--greige-fonce); }
+.meteo-retirer {
+  flex: none; min-height: 40px; padding: 0 0.9rem;
+  border: 1px solid var(--greige-moyen); border-radius: 12px;
+  background: transparent; color: var(--greige-fonce);
+  font: inherit; font-size: 0.95rem; cursor: pointer;
+}
+.meteo-etiquette { margin-top: 0; }
+.meteo-ligne { display: flex; gap: 0.5rem; }
+.meteo-ligne input { flex: 1; min-width: 0; height: 46px; padding: 0 0.8rem; }
+.meteo-chercher { min-height: 46px; height: 46px; padding: 0 1rem; white-space: nowrap; }
+.meteo-liste { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.meteo-liste:empty { display: none; }
+.meteo-liste li + li { border-top: 1px solid var(--greige); }
+.meteo-proposition {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start;
+  min-height: 52px; padding: 0.45rem 0.2rem;
+  border: none; background: transparent; color: var(--texte);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.meteo-proposition:active { background: var(--accent-doux); }
+.meteo-proposition-nom { font-weight: 600; }
+.meteo-proposition-detail { font-size: 0.85rem; color: var(--greige-fonce); }
+.meteo-vide { padding: 0.6rem 0.2rem; color: var(--greige-fonce); font-size: 0.95rem; }
+.meteo-note { margin: 0 0.4rem; }

@@ -4,14 +4,19 @@
 //  - Lit la liste du registre (/modules/registre.js)
 //  - Charge chaque module ; si un module a une erreur, il est
 //    simplement ignoré et les autres continuent de fonctionner.
-//  - Construit le menu et affiche le bon écran selon l'adresse
-//    (ex. …/#/accueil).
+//  - Construit le menu (avec les groupes du registre : ex. Budget
+//    commun en retrait sous Maison et Infos) et affiche le bon
+//    écran selon l'adresse (ex. …/#/accueil).
+//  - Compte, sur ce téléphone, les ouvertures de chaque section
+//    (core/usage.js : contours du tableau de bord).
 // =============================================================
 
-import { MODULES_ACTIFS } from '../modules/registre.js';
+import { MODULES_ACTIFS, GROUPES } from '../modules/registre.js';
 import { h, vider } from './ui.js';
+import { noterVisite } from './usage.js';
 
 let modules = [];
+let fermerMenuActuel = () => {};
 
 export async function chargerModules() {
   const charges = await Promise.all(
@@ -29,6 +34,11 @@ export async function chargerModules() {
     })
   );
   modules = charges.filter(Boolean).sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99));
+  // Groupe de chaque module (seulement si le groupe lui-même est actif).
+  for (const m of modules) {
+    const groupe = (GROUPES || {})[m.id];
+    m.groupe = groupe && modules.some((x) => x.id === groupe) ? groupe : null;
+  }
   return modules;
 }
 
@@ -45,35 +55,60 @@ function moduleDepuisAdresse() {
   return modules.find((m) => m.id === id) || modules[0];
 }
 
+/**
+ * Dessin de l'icône d'un module, à la taille demandée :
+ * « icone_dessin() » s'il en fournit un (ex. le calendrier, avec le
+ * jour du mois), sinon son fichier « icone_svg ».
+ */
+export function dessinModule(m, taille) {
+  if (typeof m.icone_dessin === 'function') {
+    const el = m.icone_dessin();
+    el.setAttribute('width', taille);
+    el.setAttribute('height', taille);
+    return el;
+  }
+  return h('img', { src: m.icone_svg, alt: '', width: taille, height: taille });
+}
+const aUneIcone = (m) => Boolean(m.icone_svg || typeof m.icone_dessin === 'function');
+
 // Titre de l'en-tête : petite bulle avec l'icône dessinée du module
-// (champ « icone_svg » de son module.js, s'il en a une) + son nom.
+// (s'il en a une) + son nom.
 function afficherTitre(zoneTitre, m) {
   vider(zoneTitre);
-  if (m.icone_svg) {
-    zoneTitre.append(
-      h('span', { class: 'titre-bulle', 'aria-hidden': 'true' },
-        h('img', { src: m.icone_svg, alt: '', width: 24, height: 24 }))
-    );
+  if (aUneIcone(m)) {
+    zoneTitre.append(h('span', { class: 'titre-bulle', 'aria-hidden': 'true' }, dessinModule(m, 24)));
   }
   zoneTitre.append(h('span', {}, m.nom));
 }
 
 export function construireMenu(zoneMenu, fermerMenu) {
+  fermerMenuActuel = fermerMenu;
   vider(zoneMenu);
+  const lien = (m, enfant) => h('a', {
+    href: `#/${m.id}`, class: `menu-lien${enfant ? ' menu-enfant' : ''}`, 'data-id': m.id, onclick: fermerMenu,
+  },
+  h('span', { class: 'menu-icone', 'aria-hidden': 'true' },
+    aUneIcone(m) ? dessinModule(m, enfant ? 26 : 30) : (m.icone || '•')),
+  h('span', {}, m.nom));
+
   // Le tableau de bord et Mon compte ont leur place à part (haut et bas du menu).
   for (const m of modules) {
-    if (m.id === 'accueil' || m.id === 'compte') continue;
-    zoneMenu.append(
-      h('a', { href: `#/${m.id}`, class: 'menu-lien', 'data-id': m.id, onclick: fermerMenu },
-        h('span', { class: 'menu-icone', 'aria-hidden': 'true' },
-          m.icone_svg ? h('img', { src: m.icone_svg, alt: '', width: 30, height: 30 }) : (m.icone || '•')),
-        h('span', {}, m.nom)
-      )
-    );
+    if (m.id === 'accueil' || m.id === 'compte' || m.groupe) continue;
+    zoneMenu.append(lien(m, false));
+    // Les modules du groupe, en retrait juste en dessous.
+    for (const enfant of modules.filter((x) => x.groupe === m.id)) zoneMenu.append(lien(enfant, true));
   }
 }
 
 export function demarrerNavigation({ zoneEcran, zoneTitre, zoneMenu, zoneEntete, contexte }) {
+  let precedent = null;
+
+  function marquerActif(m) {
+    for (const l of zoneMenu.closest('.tiroir').querySelectorAll('[data-id]')) {
+      l.classList.toggle('actif', Boolean(m) && l.dataset.id === m.id);
+    }
+  }
+
   async function afficher() {
     const m = moduleDepuisAdresse();
     if (!m) {
@@ -81,14 +116,17 @@ export function demarrerNavigation({ zoneEcran, zoneTitre, zoneMenu, zoneEntete,
       zoneEcran.append(h('p', { class: 'vide' }, 'Aucun module actif.'));
       return;
     }
+    // Une ouverture est comptée quand on arrive dans la section
+    // (pas à chaque sous-page de la même section).
+    if (m.id !== precedent) noterVisite(m.id);
+    precedent = m.id;
+
     afficherTitre(zoneTitre, m);
     // Le style des pages peut s'adapter au module affiché (ex. fond du tableau de bord).
     document.documentElement.dataset.module = m.id;
     // Sur le tableau de bord, pas de bouton « maison » (on y est déjà).
     zoneEntete.classList.toggle('entete-accueil', m.id === 'accueil');
-    for (const lien of zoneMenu.closest('.tiroir').querySelectorAll('[data-id]')) {
-      lien.classList.toggle('actif', lien.dataset.id === m.id);
-    }
+    marquerActif(m);
     vider(zoneEcran);
     try {
       await m.afficher(zoneEcran, contexte);
@@ -105,5 +143,15 @@ export function demarrerNavigation({ zoneEcran, zoneTitre, zoneMenu, zoneEntete,
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', afficher);
+
+  // Au retour au premier plan (par ex. le lendemain), l'icône du
+  // calendrier doit montrer le bon jour : on redessine titre et menu.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const m = moduleDepuisAdresse();
+    if (m) afficherTitre(zoneTitre, m);
+    construireMenu(zoneMenu, fermerMenuActuel);
+    marquerActif(m);
+  });
   afficher();
 }

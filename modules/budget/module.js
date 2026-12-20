@@ -426,14 +426,18 @@ function noterEcheanceReglee(ligne) {
  */
 function echeancesAVenir(mois) {
   if (etat.echeancesReglees.mois !== mois) return [];
+  return echeancesSansLigne(etat.charges, etat.echeancesReglees.lignes, mois);
+}
+/** Même calcul, à partir de listes données (sert aussi à nombreAPayer()). */
+function echeancesSansLigne(charges, reglees, mois) {
   const liste = [];
-  for (const c of etat.charges) {
+  for (const c of charges) {
     const plancher = premierJour(moisDe(versTexte(new Date(c.cree_le))));
     for (const e of echeancesEntre(c, premierJour(mois), dernierJour(mois))) {
       if (e < plancher) continue;
       const de = premierJour(ajouterMois(moisDe(e), -(c.frequence_mois - 1)));
       const a = dernierJour(moisDe(e));
-      const reglee = etat.echeancesReglees.lignes.some((l) => l.charge_id === c.id && l.echeance >= de && l.echeance <= a);
+      const reglee = reglees.some((l) => l.charge_id === c.id && l.echeance >= de && l.echeance <= a);
       if (!reglee) liste.push({ charge: c, echeance: e });
     }
   }
@@ -545,9 +549,28 @@ function listeNoms(noms) {
 }
 
 
+/**
+ * Nombre de factures à régler ce mois-ci (récurrents de dépense
+ * sans prélèvement automatique, pas encore payés ni « pas ce
+ * mois-ci »), en retard compris. Jamais de montant.
+ * Sert à la pilule « n à payer » de la page Maison et Infos.
+ */
+export async function nombreAPayer(supabase) {
+  const mois = moisActuel();
+  const [charges, reglees] = await Promise.all([
+    supabase.from('charges_recurrentes').select(COLONNES_CHARGES).eq('sens', 'depense').eq('automatique', false),
+    supabase.from('depenses').select('charge_id, echeance')
+      .gte('echeance', premierJour(ajouterMois(mois, -11)))
+      .lte('echeance', dernierJour(mois)),
+  ]);
+  if (charges.error) throw charges.error;
+  if (reglees.error) throw reglees.error;
+  return echeancesSansLigne(charges.data, reglees.data.filter((l) => l.charge_id), mois).length;
+}
+
 export default {
   id: 'budget',
-  nom: 'Budget',
+  nom: 'Budget commun',
   icone: '💶',
   icone_svg: 'icones/modules/budget.svg',   // icône dessinée (en-tête de l'écran)
   ordre: 7,

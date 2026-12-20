@@ -13,11 +13,15 @@
 //    Calendrier, page fournie par le module Calendrier :
 //    modules/calendrier/abonnement.js)
 //
+//  - Lien « 🌤️ Ville de la météo » (ville du tableau de bord,
+//    commune à la famille : page modules/compte/meteo.js)
+//
 //  Adresses :
 //    #/compte                            la page du compte
 //    #/compte/alertes                    les alertes
 //    #/compte/siri                       Siri (raccourcis de l'iPhone)
 //    #/compte/calendrier-iphone[/agenda] le calendrier de l'iPhone
+//    #/compte/meteo                      la ville de la météo
 // =============================================================
 
 import { h } from '../../core/ui.js';
@@ -51,6 +55,10 @@ export default {
     // Sous-page « Calendrier de l'iPhone » (chargée seulement si le
     // module Calendrier est présent : sinon, retour à la page du compte).
     const [, sousPage, origine] = location.hash.replace(/^#\/?/, '').split('/');
+    if (sousPage === 'meteo') {
+      const { afficherMeteo } = await import('./meteo.js');
+      return afficherMeteo(zone, contexte);
+    }
     if (sousPage === 'alertes') {
       const { afficherAlertes } = await import('./alertes.js');
       return afficherAlertes(zone, contexte);
@@ -78,6 +86,15 @@ export default {
     if ((contexte.modules || []).some((m) => m.id === 'calendrier')) {
       liens.push(ligneLien('📲', 'Calendrier de l’iPhone', '#/compte/calendrier-iphone'));
     }
+    const lienMeteo = ligneLien('🌤️', 'Ville de la météo', '#/compte/meteo');
+    liens.push(lienMeteo);
+    // Nom de la ville à droite (si elle est choisie).
+    import('../../core/meteo.js')
+      .then(({ villeDuFoyer }) => villeDuFoyer(contexte.supabase, membre.foyer_id))
+      .then((lieu) => {
+        if (lieu) lienMeteo.querySelector('.compte-lien-fleche').before(h('span', { class: 'compte-lien-detail' }, lieu.ville));
+      })
+      .catch(() => { /* pas encore de ville ou script SQL pas lancé */ });
     if (liens.length) zone.append(h('nav', { class: 'carte compte-liens', 'aria-label': 'Réglages' }, ...liens));
 
     zone.append(

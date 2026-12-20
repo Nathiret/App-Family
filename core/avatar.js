@@ -25,5 +25,13 @@ export function avatar(personne, taille = 34, rang = 0) {
   el.style.height = `${taille}px`;
   el.style.fontSize = `${Math.round(taille * 0.42)}px`;
   el.style.background = FONDS[rang % FONDS.length];
+  // Forme réglée ici aussi (pas seulement dans core/style.css) : le rond
+  // reste rond même si le téléphone garde une ancienne version du style.
+  el.style.display = 'inline-flex';
+  el.style.alignItems = 'center';
+  el.style.justifyContent = 'center';
+  el.style.borderRadius = '50%';
+  el.style.flex = 'none';
+  el.style.lineHeight = '1';
   return el;
 }
