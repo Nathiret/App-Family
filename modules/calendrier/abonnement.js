@@ -69,6 +69,12 @@ export async function afficherAbonnement(zone, contexte, { depuisAgenda = false 
 
   const zoneAdresse = h('div', { class: 'abo-adresse' });
   const zoneChanger = h('div', {});
+  const zoneIntro = h('div', { class: 'abo-introduction' },
+    h('p', { class: 'abo-intro' },
+      'Retrouve les événements du foyer dans l’app Calendrier de ton iPhone, à côté de tes autres agendas.'),
+    h('ul', { class: 'abo-points' },
+      h('li', {}, 'Sens unique : on ajoute et on modifie ici, l’iPhone suit.'),
+      h('li', {}, 'L’iPhone relit le calendrier de lui-même : une modification peut mettre un moment à y apparaître.')));
 
   zone.append(h('div', { class: 'abo' },
     depuisAgenda
@@ -76,12 +82,8 @@ export async function afficherAbonnement(zone, contexte, { depuisAgenda = false 
       : h('a', { class: 'cal-retour', href: '#/compte' }, '‹ Mon compte'),
     h('h2', { class: 'cal-formulaire-titre' }, 'Calendrier de l’iPhone'),
 
-    h('section', { class: 'carte cal-carte' },
-      h('p', { class: 'abo-intro' },
-        'Retrouve les événements du foyer dans l’app Calendrier de ton iPhone, à côté de tes autres agendas.'),
-      h('ul', { class: 'abo-points' },
-        h('li', {}, 'Sens unique : on ajoute et on modifie ici, l’iPhone suit.'),
-        h('li', {}, 'L’iPhone relit le calendrier de lui-même : une modification peut mettre un moment à y apparaître.')),
+    h('section', { class: 'carte cal-carte abo-carte' },
+      zoneIntro,
       zoneAdresse),
 
     zoneChanger));
@@ -90,6 +92,8 @@ export async function afficherAbonnement(zone, contexte, { depuisAgenda = false 
   function dessiner() {
     vider(zoneAdresse);
     vider(zoneChanger);
+    zoneIntro.hidden = Boolean(flux);
+    zoneAdresse.closest('.abo-carte')?.classList.toggle('abo-carte-ok', Boolean(flux && flux.dernier_acces));
 
     if (!flux) {
       zoneAdresse.append(
@@ -102,31 +106,52 @@ export async function afficherAbonnement(zone, contexte, { depuisAgenda = false 
     }
 
     const { https, webcal } = adresses(flux.jeton);
-    zoneAdresse.append(
-      h('a', { class: 'bouton principal large abo-bouton', href: webcal }, '📅 S’abonner sur cet iPhone'),
-      h('button', { type: 'button', class: 'bouton large abo-bouton abo-copier', onclick: () => copier(https) },
-        'Copier l’adresse'),
-      h('p', { class: 'petit abo-etat' },
-        flux.dernier_acces
-          ? `Lue par l’iPhone ${quand(flux.dernier_acces)}`
-          : 'Pas encore lue par un iPhone.'));
+    const abonne = Boolean(flux.dernier_acces);
+    const fleche = () => h('span', { class: 'abo-fleche', 'aria-hidden': 'true' }, '⌄');
+
+    if (abonne) {
+      zoneAdresse.append(
+        h('div', { class: 'abo-coche', 'aria-hidden': 'true' }, '✅'),
+        h('div', { class: 'abo-statut' }, 'Abonné sur l’iPhone'),
+        h('p', { class: 'abo-etat' }, `Lu par l’iPhone ${quand(flux.dernier_acces)}`),
+        h('p', { class: 'abo-phrase' },
+          'Les événements de l’app arrivent tout seuls dans le Calendrier de l’iPhone (pas instantané).'),
+        h('a', { class: 'bouton principal large abo-bouton', href: 'calshow://' }, '📅 Ouvrir le Calendrier de l’iPhone'));
+    } else {
+      zoneAdresse.append(
+        h('div', { class: 'abo-statut' }, 'Pas encore abonné'),
+        h('p', { class: 'abo-phrase' }, 'Touche le bouton, puis confirme dans l’app Calendrier de l’iPhone.'),
+        h('a', { class: 'bouton principal large abo-bouton', href: webcal }, '📅 S’abonner sur cet iPhone'));
+    }
 
     zoneChanger.append(
-      h('details', { class: 'carte cal-carte abo-aide' },
-        h('summary', {}, 'Si le bouton ne fonctionne pas'),
-        h('ol', {},
-          h('li', {}, 'Touche « Copier l’adresse ».'),
-          h('li', {}, 'Sur l’iPhone : Réglages › Apps › Calendrier › Comptes calendrier › Ajouter un compte › Autre › Ajouter un calendrier avec abonnement.'),
-          h('li', {}, 'Colle l’adresse, puis touche « Suivant » et « Enregistrer ».'))),
+      h('section', { class: 'carte cal-carte abo-aides' },
+        h('details', { class: 'abo-aide' },
+          h('summary', {}, h('span', {}, 'Installer sur un autre appareil'), fleche()),
+          h('div', { class: 'abo-aide-corps' },
+            h('p', {}, 'Sur l’autre iPhone, ouvre cette page avec ton compte, puis touche « S’abonner sur cet iPhone ».'),
+            h('a', { class: 'bouton large abo-bouton', href: webcal }, '📅 S’abonner sur cet iPhone'),
+            h('button', { type: 'button', class: 'bouton large abo-bouton abo-copier', onclick: () => copier(https) },
+              'Copier l’adresse'))),
+        h('details', { class: 'abo-aide' },
+          h('summary', {}, h('span', {}, 'Les événements n’arrivent plus ?'), fleche()),
+          h('div', { class: 'abo-aide-corps' },
+            h('p', {}, 'L’iPhone relit le calendrier de lui-même : une modification peut mettre un moment à apparaître. Si le bouton ne fonctionne pas :'),
+            h('ol', {},
+              h('li', {}, 'Touche « Copier l’adresse ».'),
+              h('li', {}, 'Sur l’iPhone : Réglages › Apps › Calendrier › Comptes calendrier › Ajouter un compte › Autre › Ajouter un calendrier avec abonnement.'),
+              h('li', {}, 'Colle l’adresse, puis touche « Suivant » et « Enregistrer ».')),
+            h('button', { type: 'button', class: 'bouton large abo-bouton abo-copier', onclick: () => copier(https) },
+              'Copier l’adresse')))),
 
+      h('h3', { class: 'abo-section' }, 'Sécurité'),
       h('section', { class: 'carte cal-carte' },
-        h('h3', { class: 'abo-titre' }, 'Adresse personnelle'),
-        h('p', { class: 'petit abo-texte' },
-          'Elle donne accès à tous les événements du foyer : ne la partage pas. Chaque personne a la sienne, depuis son propre compte.'),
+        h('p', { class: 'abo-texte' },
+          'À utiliser seulement si l’adresse a été partagée par erreur : l’ancienne cessera de fonctionner sur tous les appareils.'),
         h('button', {
-          type: 'button', class: 'bouton discret large abo-changer', disabled: occupe,
+          type: 'button', class: 'abo-changer', disabled: occupe,
           onclick: changer,
-        }, 'Changer d’adresse')));
+        }, 'Changer d’adresse…')));
   }
 
   // ---------- Actions ------------------------------------------
