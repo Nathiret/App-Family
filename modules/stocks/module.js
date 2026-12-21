@@ -8,7 +8,10 @@
 //  - « Bientôt périmé » en haut de la liste ;
 //  - « à racheter » (épuisé ou sous un seuil) → écran de
 //    vérification puis ajout à la liste de courses ;
-//  - ajout rapide : écrire le nom puis toucher l'emplacement.
+//  - ajout rapide : écrire le nom puis toucher l'emplacement ;
+//  - « Ranger dans le stock » : ouvert par les Courses (adresse
+//    #/courses/ranger) quand on retire des articles cochés qui
+//    sont suivis ici (fonction afficherRanger, plus bas).
 //
 //  Base de données : table « stocks » et fonction
 //  « stock_ajuster » (script supabase/12-stocks.sql).
@@ -46,6 +49,7 @@ const JOURS_BIENTOT_PERIME = 7;   // « Bientôt périmé » : dans 7 jours ou m
 const QUANTITE_MAX = 999;         // même limite que la base
 const SEUIL_MAX = 99;             // « à racheter quand il en reste … ou moins »
 const DELAI_ENVOI = 400;          // ms : plusieurs appuis rapides sur − / + = un seul envoi
+const RANGER_MAX = 99;            // « Ranger dans le stock » : + 99 au plus par article
 
 const COLONNES = 'id, nom, nom_cle, quantite, unite, seuil, emplacement, rayon, peremption, note, cree_le';
 
@@ -944,4 +948,261 @@ async function afficherRacheter(zone, contexte) {
   });
 
   majChoix();
+}
+
+
+// =============================================================
+//  ÉCRAN 4 — « RANGER DANS LE STOCK » (depuis les Courses)
+// =============================================================
+//  Ouvert par le bouton « Retirer les articles cochés » des
+//  Courses (adresse #/courses/ranger) quand au moins un article
+//  coché est suivi dans le stock (même nom, majuscules et espaces
+//  autour ignorés : même règle que la mémoire des achats).
+//  - une ligne par article suivi, cochée d'office, avec « + n » ;
+//  - si l'article a une date de péremption : la garder, la changer
+//    ou l'effacer (rien n'est changé si on n'y touche pas) ;
+//  - « Ranger et retirer » : ajoute les quantités au stock, puis
+//    retire TOUS les articles cochés de la liste de courses (ceux
+//    qui ne sont pas suivis sont simplement retirés).
+// =============================================================
+
+//  Quantité proposée d'après la quantité écrite dans les courses :
+//  un nombre entier au début (1 à 99) qui n'est pas un poids ni un
+//  petit volume → ce nombre (« 2 », « 6 bières », « 2 litres ») ;
+//  sinon 1 (« 500 g », « 1,5 kg », « 2 kilos et demi », vide).
+const POIDS_ET_PETITS_VOLUMES = /^(k?g|gr|grammes?|kilos?|kilogrammes?|mg|ml|cl|dl|millilitres?|centilitres?|décilitres?)(?![a-zà-ÿ])/i;
+export function quantiteProposee(texte) {
+  const m = /^\s*(\d{1,2})(?![\d,./])\s*(.*)$/.exec(texte || '');
+  if (!m) return 1;
+  const n = Number(m[1]);
+  if (n < 1 || POIDS_ET_PETITS_VOLUMES.test(m[2])) return 1;
+  return n;
+}
+
+export async function afficherRanger(zone, contexte) {
+  const { supabase, message } = contexte;
+  chargerStyle();
+  const retourCourses = () => location.replace('#/courses');
+  const retour = h('a', { class: 'stocks-retour', href: '#/courses' }, '‹ Courses');
+  const corps = h('div', {}, h('p', { class: 'chargement' }, 'Chargement…'));
+  zone.append(retour, h('h2', { class: 'stocks-formulaire-titre' }, 'Ranger dans le stock'), corps);
+
+  let coches;
+  try {
+    const [, rCourses] = await Promise.all([
+      chargerArticles(supabase),
+      supabase.from('articles_courses').select('id, nom, quantite, coche').eq('coche', true).order('cree_le'),
+    ]);
+    if (rCourses.error) throw rCourses.error;
+    coches = rCourses.data.filter((c) => c.coche);
+  } catch (e) {
+    vider(corps);
+    corps.append(h('p', { class: 'vide' }, 'Impossible de charger le stock. Vérifie ta connexion.'));
+    message(e.message, 'erreur');
+    return;
+  }
+
+  vider(corps);
+  if (!coches.length) {
+    corps.append(h('div', { class: 'carte stocks-vide' },
+      h('p', { class: 'stocks-vide-titre' }, 'Aucun article coché'),
+      h('p', { class: 'petit' }, 'Il n’y a plus rien à retirer de la liste de courses.')),
+    h('a', { class: 'bouton large', href: '#/courses' }, '‹ Retour aux courses'));
+    return;
+  }
+
+  // Articles cochés regroupés par nom (le même article coché deux
+  // fois = une seule ligne, quantités additionnées).
+  const parStock = new Map(etat.articles.map((a) => [a.nom_cle, a]));
+  const groupes = new Map();
+  let autres = 0;
+  for (const c of coches) {
+    const a = parStock.get(cle(c.nom));
+    if (!a) { autres += 1; continue; }
+    if (!groupes.has(a.id)) groupes.set(a.id, { a, quantites: [], n: 0 });
+    const g = groupes.get(a.id);
+    if (c.quantite) g.quantites.push(c.quantite);
+    g.n += quantiteProposee(c.quantite);
+  }
+  const idsCoches = coches.map((c) => c.id);
+
+  const faits = new Set();          // articles déjà rangés (si un envoi a échoué en route)
+  const lignes = [...groupes.values()]
+    .sort((x, y) => EMPLACEMENTS.indexOf(emplacement(x.a.emplacement)) - EMPLACEMENTS.indexOf(emplacement(y.a.emplacement))
+      || trierParNom(x.a, y.a))   // même ordre qu'à l'écran
+    .map((g) => ligneRanger(g));
+
+  const boutonValider = h('button', { type: 'button', class: 'bouton principal' });
+  const boutonAnnuler = h('button', { type: 'button', class: 'bouton', onclick: retourCourses }, 'Annuler');
+  const lienTout = h('button', { type: 'button', class: 'stocks-lien-tout' });
+
+  function ligneRanger(g) {
+    const { a } = g;
+    const max = Math.max(1, Math.min(RANGER_MAX, QUANTITE_MAX - a.quantite));
+    const ligne = { a, choisi: true, n: Math.min(max, Math.max(1, g.n)), date: a.peremption || null, li: null };
+
+    const details = h('span', { class: 'stocks-details' });
+    const achete = g.quantites.length
+      ? h('span', { class: 'stocks-details' }, `Acheté\u00a0: ${g.quantites.join(' + ')}`)
+      : null;
+    const choix = h('button', {
+      type: 'button', class: 'stocks-ranger-choix', role: 'checkbox',
+      onclick: () => { if (faits.has(a.id)) return; ligne.choisi = !ligne.choisi; dessiner(); majBas(); },
+    },
+      h('span', { class: 'stocks-case', 'aria-hidden': 'true' }),
+      h('span', { class: 'stocks-texte' },
+        h('span', { class: 'stocks-nom' }, a.nom),
+        details,
+        achete));
+
+    const nombre = h('span', { class: 'stocks-nombre' });
+    const moins = h('button', { type: 'button', class: 'stocks-bouton moins', 'aria-label': `Moins de ${a.nom}` });
+    const plus = h('button', { type: 'button', class: 'stocks-bouton plus', 'aria-label': `Plus de ${a.nom}` });
+    moins.addEventListener('click', () => { if (ligne.n > 1) { ligne.n -= 1; dessiner(); } });
+    plus.addEventListener('click', () => { if (ligne.n < max) { ligne.n += 1; dessiner(); } });
+
+    // Péremption : seulement si l'article en a déjà une.
+    let zoneDate = null;
+    let puceDate = null;
+    let puceSans = null;
+    let texteDate = null;
+    let champDate = null;
+    if (a.peremption) {
+      texteDate = h('span', {});
+      champDate = h('input', { type: 'date', class: 'stocks-champ-date', 'aria-label': `Nouvelle date de péremption de ${a.nom}` });
+      champDate.addEventListener('click', () => {
+        try { if (champDate.showPicker) champDate.showPicker(); } catch (e) { /* sans importance */ }
+      });
+      champDate.addEventListener('change', () => { if (dateValide(champDate.value)) { ligne.date = champDate.value; dessiner(); } });
+      puceDate = h('label', { class: 'stocks-puce stocks-puce-date' }, texteDate, champDate);
+      puceSans = h('button', { type: 'button', class: 'stocks-puce', onclick: () => { ligne.date = null; dessiner(); } }, 'Sans date');
+      zoneDate = h('div', { class: 'stocks-ranger-dates' }, puceDate, puceSans);
+    }
+
+    function dessiner() {
+      const fait = faits.has(a.id);
+      ligne.li.classList.toggle('coche', ligne.choisi);
+      ligne.li.classList.toggle('fait', fait);
+      choix.classList.toggle('coche', ligne.choisi);
+      choix.setAttribute('aria-checked', ligne.choisi ? 'true' : 'false');
+      const unite = (q) => (a.unite && q > 1 ? ` ${a.unite}` : '');
+      const apres = a.quantite + ligne.n;
+      // « 0 → 2 bouteilles » : il y en a 0, il y en aura 2 (l'endroit
+      // est donné par le titre de la section : Frigo, Placard…).
+      details.textContent = fait
+        ? 'Rangé dans le stock ✅'
+        : ligne.choisi
+          ? `${a.quantite} → ${apres}${unite(apres)}`
+          : `Pas rangé · il en reste ${a.quantite}`;
+      nombre.textContent = `+${ligne.n}`;
+      const actif = ligne.choisi && !fait;
+      moins.disabled = !actif || ligne.n <= 1;
+      plus.disabled = !actif || ligne.n >= max;
+      moins.classList.toggle('inactif', moins.disabled);
+      plus.classList.toggle('inactif', plus.disabled);
+      if (zoneDate) {
+        zoneDate.hidden = !actif;
+        puceSans.classList.toggle('actif', !ligne.date);
+        puceDate.classList.toggle('actif', Boolean(ligne.date));
+        texteDate.textContent = ligne.date
+          ? `📅 Périme le ${dateCourte(ligne.date)}`
+          : '📅 Date de péremption';
+        champDate.value = ligne.date || a.peremption;
+      }
+    }
+
+    ligne.li = h('li', { class: 'stocks-ranger-ligne' },
+      h('div', { class: 'stocks-ranger-haut' },
+        choix,
+        h('span', { class: 'stocks-compteur' }, moins, nombre, plus)),
+      zoneDate);
+    ligne.dessiner = dessiner;
+    dessiner();
+    return ligne;
+  }
+
+  function majBas() {
+    const choisis = lignes.filter((l) => l.choisi && !faits.has(l.a.id)).length;
+    boutonValider.textContent = choisis ? 'Ranger et retirer' : 'Retirer sans ranger';
+    const aCocher = lignes.filter((l) => !faits.has(l.a.id));
+    lienTout.textContent = aCocher.every((l) => l.choisi) ? 'Tout décocher' : 'Tout cocher';
+  }
+  lienTout.addEventListener('click', () => {
+    const aCocher = lignes.filter((l) => !faits.has(l.a.id));
+    const tous = aCocher.every((l) => l.choisi);
+    for (const l of aCocher) { l.choisi = !tous; l.dessiner(); }
+    majBas();
+  });
+
+  if (lignes.length) {
+    corps.append(
+      h('div', { class: 'stocks-entete-choix' },
+        h('p', { class: 'petit' }, lignes.length > 1
+          ? 'Ces articles sont suivis dans le stock. Décoche ceux que tu ne ranges pas.'
+          : 'Cet article est suivi dans le stock. Décoche-le si tu ne le ranges pas.'),
+        lignes.length > 1 ? lienTout : null),
+      // Une section par emplacement (dans l'ordre de la liste EMPLACEMENTS).
+      ...EMPLACEMENTS.map((e) => {
+        const ici = lignes.filter((l) => emplacement(l.a.emplacement).id === e.id);
+        if (!ici.length) return null;
+        return h('section', { class: 'stocks-section' },
+          h('h3', { class: 'stocks-section-titre' }, `${e.icone} ${e.nom}`),
+          h('ul', { class: 'stocks-choix-liste stocks-ranger-liste' }, ici.map((l) => l.li)));
+      }).filter(Boolean));
+  } else {
+    // (Cas rare : le stock a changé entre-temps sur l'autre téléphone.)
+    corps.append(h('div', { class: 'carte stocks-vide' },
+      h('p', { class: 'stocks-vide-titre' }, 'Rien à ranger'),
+      h('p', { class: 'petit' }, 'Aucun article coché n’est suivi dans le stock.')));
+  }
+  if (autres) {
+    corps.append(h('p', { class: 'petit centre stocks-astuce' }, autres === 1
+      ? (lignes.length ? '1 autre article coché sera simplement retiré de la liste.' : 'L’article coché sera simplement retiré de la liste.')
+      : (lignes.length ? `${autres}\u00a0autres articles cochés seront simplement retirés de la liste.` : `Les ${autres}\u00a0articles cochés seront simplement retirés de la liste.`)));
+  }
+  corps.append(h('div', { class: 'stocks-barre-bas' }, boutonAnnuler, boutonValider));
+
+  boutonValider.addEventListener('click', async () => {
+    boutonValider.disabled = true;
+    boutonAnnuler.disabled = true;
+    boutonValider.textContent = 'Un instant…';
+    const aRanger = lignes.filter((l) => l.choisi && !faits.has(l.a.id));
+    let ranges = faits.size;
+    let introuvables = 0;
+    try {
+      // 1) Le stock d'abord (un article à la fois : si la connexion
+      //    coupe, ceux déjà rangés ne le seront pas deux fois).
+      for (const l of aRanger) {
+        const { data, error } = await supabase.rpc('stock_ajuster', { p_id: l.a.id, p_delta: l.n });
+        if (error) throw error;
+        if (data === null) { introuvables += 1; faits.add(l.a.id); l.dessiner(); continue; }
+        if (l.date !== (l.a.peremption || null)) {
+          const { error: e2 } = await supabase.from('stocks').update({ peremption: l.date }).eq('id', l.a.id);
+          if (e2) throw e2;
+        }
+        faits.add(l.a.id);
+        ranges += 1;
+        l.dessiner();
+      }
+      // 2) Puis la liste de courses : seulement ce qui est encore coché.
+      const { error } = await supabase.from('articles_courses').delete().in('id', idsCoches).eq('coche', true);
+      if (error) throw error;
+    } catch (e) {
+      boutonValider.disabled = false;
+      boutonAnnuler.disabled = false;
+      majBas();
+      return message(`Impossible de tout ranger\u00a0: ${e.message}. Réessaie.`, 'erreur');
+    }
+    etat.charge = false;   // le stock sera relu à la prochaine ouverture
+    if (introuvables) {
+      message(`${pluriel(introuvables, 'article n’était', 'articles n’étaient')} plus dans le stock (supprimé${introuvables > 1 ? 's' : ''} entre-temps).`, 'erreur');
+    } else {
+      message(ranges
+        ? `${pluriel(ranges, 'article rangé', 'articles rangés')} dans le stock ✅`
+        : 'Articles cochés retirés ✅', 'succes');
+    }
+    retourCourses();
+  });
+
+  majBas();
 }

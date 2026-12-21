@@ -431,3 +431,60 @@ button.stocks-choix:active { background: var(--accent-doux); }
 .stocks-case.deja { border-style: dashed; }
 .stocks-rayon { flex: none; font-size: 1.15rem; line-height: 1; }
 .stocks-deja .stocks-choix-liste { box-shadow: none; }
+
+/* ---------- Écran « Ranger dans le stock » (depuis les Courses) ---------- */
+.stocks-ranger-ligne { padding: 0.2rem 0.35rem 0.2rem 0.9rem; }
+.stocks-ranger-haut {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 52px;
+}
+.stocks-ranger-choix {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  padding: 0.3rem 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.stocks-ranger-choix.coche .stocks-case { background: var(--puce-active); border-color: var(--puce-active); }
+.stocks-ranger-choix.coche .stocks-case::after { transform: translate(-50%, -50%) rotate(45deg) scale(1); }
+.stocks-ranger-ligne:not(.coche) .stocks-nom { color: var(--greige-fonce); }
+.stocks-ranger-ligne.fait .stocks-ranger-choix { cursor: default; }
+.stocks-ranger-ligne.fait .stocks-case { opacity: 0.5; }
+/* Vrais boutons − / + (les mêmes dessins que sur la liste) */
+button.stocks-bouton {
+  border: none;
+  padding: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button.stocks-bouton:active { background-color: var(--accent-doux); }
+button.stocks-bouton.inactif:active { background-color: transparent; }
+.stocks-ranger-liste .stocks-nombre { min-width: 2.2rem; }
+.stocks-ranger-ligne:not(.coche) .stocks-nombre,
+.stocks-ranger-ligne.fait .stocks-nombre { opacity: 0.35; }
+/* Péremption : alignée sous le nom (case 24 px + écart) */
+.stocks-ranger-dates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.55rem calc(24px + 0.75rem);
+}
+.stocks-ranger-dates[hidden] { display: none; }
+.stocks-ranger-dates .stocks-puce { margin: 0; min-height: 32px; font-size: 0.84rem; padding: 0.2rem 0.65rem; }
+.stocks-ranger-dates .stocks-puce-date { position: relative; overflow: hidden; }
+/* Les détails peuvent passer sur deux lignes (jamais coupés par « … ») */
+.stocks-ranger-ligne .stocks-details { white-space: normal; overflow: visible; }
+.stocks-section > .stocks-ranger-liste { margin-bottom: 0; }

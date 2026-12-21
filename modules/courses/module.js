@@ -5,7 +5,10 @@
 //    deux téléphones
 //  - Ajout rapide : nom, quantité (texte libre), rayon
 //  - Cocher / décocher, modifier, supprimer
-//  - « Retirer les articles cochés » en une fois
+//  - « Retirer les articles cochés » en une fois ; si des articles
+//    cochés sont suivis dans le Stock (module Stock / Placards
+//    actif), l'écran « Ranger dans le stock » s'ouvre d'abord
+//    (#/courses/ranger, écran écrit dans modules/stocks/module.js)
 //  - Suggestions à partir des articles souvent achetés ; le rayon
 //    de la dernière fois est repris automatiquement
 //
@@ -71,6 +74,9 @@ function chargerStyle() {
 // Pour arrêter la synchro en direct quand on quitte l'écran.
 let nettoyagePrecedent = null;
 
+// Vrai si le module Stock / Placards est actif (registre).
+const stockActif = (contexte) => (contexte.modules || []).some((m) => m.id === 'stocks');
+
 
 export default {
   id: 'courses',
@@ -83,6 +89,15 @@ export default {
     const { supabase, message } = contexte;
     chargerStyle();
     if (nettoyagePrecedent) nettoyagePrecedent();
+
+    // Écran « Ranger dans le stock » (#/courses/ranger) : il vit dans
+    // le module Stock, chargé seulement si ce module est actif.
+    const [, sousPage] = location.hash.replace(/^#\/?/, '').split('/');
+    if (sousPage === 'ranger') {
+      if (!stockActif(contexte)) { location.replace('#/courses'); return; }
+      const { afficherRanger } = await import('../stocks/module.js');
+      return afficherRanger(zone, contexte);
+    }
 
     let articles = [];          // la liste en cours
     let frequents = [];         // la mémoire des achats
@@ -230,6 +245,20 @@ export default {
     async function retirerCoches() {
       const ids = articles.filter((a) => a.coche).map((a) => a.id);
       if (!ids.length) return;
+      // Des articles cochés sont suivis dans le stock → écran « Ranger
+      // dans le stock » (il retire lui-même les articles cochés).
+      if (stockActif(contexte)) {
+        const { data, error } = await supabase.from('stocks').select('nom_cle');
+        if (error) {
+          console.warn('Courses : stock illisible, retrait simple', error);
+        } else {
+          const suivis = new Set(data.map((s) => s.nom_cle));
+          if (articles.some((a) => a.coche && suivis.has(cle(a.nom)))) {
+            location.hash = '#/courses/ranger';
+            return;
+          }
+        }
+      }
       const texte = ids.length === 1
         ? 'Retirer l’article coché de la liste ?'
         : `Retirer les ${ids.length} articles cochés de la liste ?`;
