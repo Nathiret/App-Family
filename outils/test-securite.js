@@ -35,6 +35,8 @@ const TABLES = [
   'contacts',
   'infos',
   'documents',
+  'equipements',
+  'interventions',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
