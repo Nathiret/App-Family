@@ -48,10 +48,11 @@ export const CATEGORIES = [
   { id: 'divers',        icone: '📦', nom: 'Divers' },
 ];
 
-// WhatsApp : indicatif ajouté aux numéros écrits sans indicatif
-// (« 0470 12 34 56 » → 32 470 12 34 56). En Belgique, seuls les
-// numéros de GSM (04…) ont WhatsApp : un numéro fixe n'a pas de
-// bouton WhatsApp. Un numéro étranger (+33…, 0033…) est pris tel quel.
+// SMS et WhatsApp : seulement pour un GSM. En Belgique, un GSM
+// commence par 04 (ou +32 4, 0032 4) ; un fixe (02…, 010…, 070…)
+// n'a ni SMS ni WhatsApp. Un numéro étranger (+33…) est pris tel
+// quel. Pour WhatsApp, l'indicatif est ajouté aux numéros écrits
+// sans indicatif (« 0470 12 34 56 » → 32 470 12 34 56).
 const INDICATIF_PAYS = '32';
 const DEBUT_GSM = '4';
 
@@ -83,8 +84,8 @@ function numeroComposable(tel) {
 const lienAppel = (tel) => `tel:${numeroComposable(tel)}`;
 const lienSms = (tel) => `sms:${numeroComposable(tel)}`;
 
-/** Numéro au format WhatsApp (« 32470123456 »), ou null si ce n'est pas un GSM. */
-function numeroWhatsApp(tel) {
+/** Numéro international d'un GSM (« 32470123456 »), ou null si c'est un fixe. */
+function numeroGsm(tel) {
   const t = String(tel || '').trim();
   const chiffres = t.replace(/\D/g, '');
   let international;
@@ -398,8 +399,9 @@ async function afficherFiche(zone, contexte, id) {
   if (!c) return introuvable(zone);
   const cat = categorie(c.categorie);
   const premierTel = c.telephone1 || c.telephone2;
-  // WhatsApp : le premier numéro qui est un GSM.
-  const whatsapp = numeroWhatsApp(c.telephone1) || numeroWhatsApp(c.telephone2);
+  // SMS et WhatsApp : le premier numéro qui est un GSM.
+  const gsm = [c.telephone1, c.telephone2].find((t) => numeroGsm(t)) || null;
+  const whatsapp = gsm ? numeroGsm(gsm) : null;
 
   // ---------- Étoile « favori » -------------------------------
   const etoile = h('button', {
@@ -428,7 +430,7 @@ async function afficherFiche(zone, contexte, id) {
       h('span', { class: 'ip-action-icone' }, icone), h('span', {}, texte)));
   const actions = h('div', { class: 'ip-actions' },
     action('📞', 'Appeler', premierTel ? lienAppel(premierTel) : null),
-    action('💬', 'SMS', premierTel ? lienSms(premierTel) : null),
+    action('💬', 'SMS', gsm ? lienSms(gsm) : null),
     action('📲', 'WhatsApp', whatsapp ? lienWhatsApp(whatsapp) : null, true),
     action('✉️', 'E-mail', c.email ? `mailto:${c.email}` : null),
     action('🚗', 'Waze', c.adresse ? lienWaze(c.adresse) : null, true));
@@ -439,7 +441,7 @@ async function afficherFiche(zone, contexte, id) {
     h('a', { class: 'ip-detail-lien', href: lienAppel(tel) },
       h('span', { class: 'ip-detail-nom' }, libelle || defaut),
       h('span', { class: 'ip-detail-valeur ip-detail-tel' }, tel)),
-    h('a', { class: 'ip-detail-mini', href: lienSms(tel), 'aria-label': `SMS au ${tel}` }, '💬'),
+    numeroGsm(tel) ? h('a', { class: 'ip-detail-mini', href: lienSms(tel), 'aria-label': `SMS au ${tel}` }, '💬') : null,
     h('a', { class: 'ip-detail-mini', href: lienAppel(tel), 'aria-label': `Appeler le ${tel}` }, '📞'));
   if (c.telephone1) lignes.push(ligneTel(c.telephone1, c.libelle1, c.telephone2 ? 'Téléphone 1' : 'Téléphone'));
   if (c.telephone2) lignes.push(ligneTel(c.telephone2, c.libelle2, c.telephone1 ? 'Téléphone 2' : 'Téléphone'));
@@ -475,59 +477,8 @@ async function afficherFiche(zone, contexte, id) {
     actions,
     lignes.length
       ? h('section', { class: 'carte ip-details-carte' }, lignes)
-      : h('p', { class: 'petit centre' }, 'Aucun numéro, e-mail ni adresse pour l’instant. Touche «\u00a0Modifier\u00a0» pour en ajouter.'),
-    (premierTel || c.email)
-      ? h('button', { type: 'button', class: 'bouton large ip-vcard', onclick: () => ajouterAuxContactsIphone(c, message) },
-        '👤 Ajouter à mes contacts iPhone')
-      : null));
+      : h('p', { class: 'petit centre' }, 'Aucun numéro, e-mail ni adresse pour l’instant. Touche «\u00a0Modifier\u00a0» pour en ajouter.')));
 }
-
-// -------------------------------------------------------------
-//  « Ajouter à mes contacts iPhone » : fabrique une carte de
-//  contact (.vcf) et la propose au partage de l'iPhone (choisir
-//  « Contacts »). Si le partage n'existe pas (ordinateur), le
-//  fichier est téléchargé.
-// -------------------------------------------------------------
-function echapperVcard(t) {
-  return String(t || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
-}
-function carteVcf(c) {
-  const lignes = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${echapperVcard(c.nom)}`, `N:${echapperVcard(c.nom)};;;;`];
-  let n = 0;
-  for (const [tel, libelle] of [[c.telephone1, c.libelle1], [c.telephone2, c.libelle2]]) {
-    if (!tel) continue;
-    n += 1;
-    lignes.push(`item${n}.TEL;TYPE=VOICE:${tel}`);
-    if (libelle) lignes.push(`item${n}.X-ABLabel:${echapperVcard(libelle)}`);
-  }
-  if (c.email) lignes.push(`EMAIL;TYPE=INTERNET:${c.email}`);
-  if (c.adresse) lignes.push(`ADR;TYPE=WORK:;;${echapperVcard(adressePourCarte(c.adresse))};;;;`);
-  if (c.notes) lignes.push(`NOTE:${echapperVcard(c.notes)}`);
-  lignes.push('END:VCARD');
-  return `${lignes.join('\r\n')}\r\n`;
-}
-
-async function ajouterAuxContactsIphone(c, message) {
-  const nomFichier = `${c.nom.replace(/[^\p{L}\p{N} _.-]/gu, '').trim() || 'Contact'}.vcf`;
-  const fichier = new File([carteVcf(c)], nomFichier, { type: 'text/vcard' });
-  try {
-    if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
-      await navigator.share({ files: [fichier] });
-      return;
-    }
-  } catch (e) {
-    if (e && e.name === 'AbortError') return;   // partage annulé : rien à dire
-    console.warn('Infos pratiques : partage impossible', e);
-  }
-  const url = URL.createObjectURL(fichier);
-  const lien = h('a', { href: url, download: nomFichier });
-  document.body.append(lien);
-  lien.click();
-  lien.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  message('Carte de contact téléchargée.', 'succes');
-}
-
 
 // =============================================================
 //  ÉCRAN 3 — AJOUTER / MODIFIER UN CONTACT

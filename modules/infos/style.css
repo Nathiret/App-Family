@@ -376,7 +376,6 @@ a.ip-detail-lien:active { opacity: 0.6; }
   margin-top: 0.65rem;
 }
 .ip-bouton-carte { min-height: 46px; border-radius: 14px; margin: 0; }
-.ip-vcard { min-height: 48px; margin-top: 0; }
 
 /* Mémo : texte en entier */
 .ip-memo-texte { padding: 1rem 1.05rem; }
