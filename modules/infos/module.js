@@ -5,7 +5,7 @@
 //  - Contacts : médecin, crèche, artisans, urgences… avec les
 //    boutons Appeler, SMS, E-mail et Waze (ce fichier) ;
 //  - Infos    : mémos et fiches Wi-Fi avec QR code (memos.js) ;
-//  - Fichiers : PDF et photos (étape 7.2c, à venir).
+//  - Fichiers : PDF et photos (fichiers.js).
 //  Le dernier onglet ouvert est gardé sur ce téléphone.
 //
 //  Base de données : tables « contacts », « infos », « documents »
@@ -170,7 +170,10 @@ export default {
       const { afficherMemos } = await import('./memos.js');
       return afficherMemos(zone, contexte, premier, second);
     }
-    if (choisi === 'fichiers') return afficherFichiers(zone);
+    if (choisi === 'fichiers') {
+      const { afficherFichiers } = await import('./fichiers.js');
+      return afficherFichiers(zone, contexte, premier, second);
+    }
 
     // Contacts
     if (premier === 'nouveau') return afficherFormulaire(zone, contexte, null);
@@ -179,19 +182,6 @@ export default {
     return afficherListe(zone, contexte);
   },
 };
-
-
-// =============================================================
-//  ONGLET « FICHIERS » (construit à l'étape 7.2c)
-// =============================================================
-function afficherFichiers(zone) {
-  noterOnglet('fichiers');
-  zone.append(
-    barreOnglets('fichiers'),
-    h('div', { class: 'carte ip-vide' },
-      h('p', { class: 'ip-vide-titre' }, '📄 Bientôt'),
-      h('p', { class: 'petit' }, 'Les contrats, factures et autres PDF ou photos arrivent à la prochaine étape.')));
-}
 
 
 // =============================================================

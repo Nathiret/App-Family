@@ -1,0 +1,929 @@
+// =============================================================
+//  INFOS PRATIQUES — ONGLET « FICHIERS » (PDF et photos)
+// =============================================================
+//  - Ajouter : un PDF (10 Mo max) ou une photo (réduite dans le
+//    téléphone avant l'envoi, comme celles des recettes).
+//    Plusieurs pages : scanner de l'iPhone (app Fichiers ›
+//    ••• › Scanner des documents), puis « Choisir un fichier ».
+//  - Fiche : aperçu, bouton « Ouvrir » (visionneuse de l'iPhone,
+//    avec son bouton de partage), date, notes.
+//  - Le fichier lui-même ne se modifie jamais : seuls le titre,
+//    la catégorie, la date et les notes changent. Pour remplacer
+//    un fichier : supprimer le document puis ajouter le nouveau.
+//  - Espace utilisé (documents + photos des recettes) en bas de
+//    la liste : le plan gratuit de Supabase donne 1 Go en tout.
+//
+//  Le stockage est PRIVÉ : pour ouvrir un fichier, l'app demande
+//  un lien temporaire (5 minutes), gardé seulement en mémoire
+//  le temps de l'écran (jamais enregistré sur le téléphone).
+//
+//  Base de données : table « documents » + stockage privé
+//  « documents » (script supabase/13-infos-pratiques.sql).
+//  Ouvert par module.js (adresses #/infos/fichiers…).
+// =============================================================
+
+import { h, vider } from '../../core/ui.js';
+import { ligneGlissable, fermerLigneOuverte } from '../../core/glisser.js';
+import {
+  aller, barreOnglets, noterOnglet, correspond, barreRecherche, enteteFiche, titreSection,
+  texteGrandissant, pucesCategories, avecPoints, RAPPEL_SECURITE,
+} from './commun.js';
+
+
+// -------------------------------------------------------------
+//  RÉGLAGES
+// -------------------------------------------------------------
+//  CATEGORIES (des fichiers) : tu peux changer le NOM, l'ICÔNE
+//  et l'ordre des lignes. Ne change PAS l'« id » d'une catégorie
+//  existante (ses documents passeraient dans « Divers »).
+// -------------------------------------------------------------
+export const CATEGORIES = [
+  { id: 'assurances', icone: '🛡️', nom: 'Assurances' },
+  { id: 'contrats',   icone: '📜', nom: 'Contrats' },
+  { id: 'maison',     icone: '🏠', nom: 'Maison' },
+  { id: 'voiture',    icone: '🚗', nom: 'Voiture' },
+  { id: 'enfants',    icone: '👶', nom: 'Enfants' },
+  { id: 'factures',   icone: '🧾', nom: 'Factures et garanties' },
+  { id: 'divers',     icone: '📦', nom: 'Divers' },
+];
+
+// Photos : plus grand côté et qualité JPEG (0 à 1). 2000 px
+// garde un contrat ou un ticket lisible (~0,5 à 1 Mo).
+const PHOTO_TAILLE = 2000;
+const PHOTO_QUALITE = 0.85;
+const VIGNETTE_TAILLE = 160;              // plus petit côté de la vignette (liste)
+
+// Poids maximum d'un fichier (= réglage du stockage dans la base).
+const TAILLE_MAX = 10 * 1024 * 1024;      // 10 Mo
+
+// Espace du plan gratuit de Supabase (tous les fichiers du projet).
+const ESPACE_MAX = 1024 * 1024 * 1024;    // 1 Go
+const ESPACE_ALERTE = 0.8;                // orange à partir de 80 %
+
+// Durée d'un lien temporaire (secondes) et renouvellement avant la fin.
+const DUREE_LIEN = 5 * 60;
+const RENOUVELER_APRES = 4 * 60 * 1000;   // millisecondes
+
+const STOCKAGE = 'documents';
+const COLONNES = 'id, titre, categorie, chemin, vignette, type, taille, date_document, notes, cree_le';
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+
+// -------------------------------------------------------------
+//  Petits outils
+// -------------------------------------------------------------
+const categorie = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+const nbsp = '\u00a0';
+
+/** Poids lisible : « 340 Ko », « 1,2 Mo », « 0,95 Go ». */
+export function poids(octets) {
+  const n = Number(octets) || 0;
+  const nombre = (v, decimales) => v.toLocaleString('fr-BE', { maximumFractionDigits: decimales });
+  if (n < 1024 * 1024) return `${nombre(Math.max(1, Math.round(n / 1024)), 0)}${nbsp}Ko`;
+  if (n < 1024 * 1024 * 1024) {
+    const mo = n / (1024 * 1024);
+    return `${nombre(mo < 10 ? Math.round(mo * 10) / 10 : Math.round(mo), 1)}${nbsp}Mo`;
+  }
+  return `${nombre(Math.round((n / (1024 * 1024 * 1024)) * 100) / 100, 2)}${nbsp}Go`;
+}
+
+/** « 2026-03-12 » → « 12 mars 2026 » (sans passer par l'heure). */
+function dateLongue(texte) {
+  if (!texte) return '';
+  const [a, m, j] = String(texte).slice(0, 10).split('-').map(Number);
+  return `${j === 1 ? '1er' : j}${nbsp}${MOIS[m - 1]} ${a}`;
+}
+/** « 2026-03-12 » → « 12/03/26 » (pour une petite puce). */
+function dateCourte(texte) {
+  const [a, m, j] = String(texte).slice(0, 10).split('-');
+  return `${j}/${m}/${a.slice(2)}`;
+}
+function aujourdhui() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+/** Date d'ajout (horodatage) → « 21 déc. 2026 » en heure locale. */
+function dateAjout(horodatage) {
+  const d = new Date(horodatage);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+const genreTexte = (d) => (d.type === 'pdf' ? 'PDF' : 'Photo');
+
+function texteRecherche(d) {
+  return [d.titre, d.notes, categorie(d.categorie).nom, genreTexte(d), dateLongue(d.date_document)].join(' ');
+}
+
+/** Tri dans une section : date du document la plus récente d'abord,
+ *  les documents sans date à la fin, puis les derniers ajoutés. */
+function trier(a, b) {
+  if (a.date_document && b.date_document && a.date_document !== b.date_document) {
+    return a.date_document < b.date_document ? 1 : -1;
+  }
+  if (Boolean(a.date_document) !== Boolean(b.date_document)) return a.date_document ? -1 : 1;
+  return String(b.cree_le).localeCompare(String(a.cree_le));
+}
+
+/** Titre proposé d'après le nom du fichier (rien pour « IMG_1234 »). */
+function titreDepuisNom(nom) {
+  const base = String(nom || '').replace(/\.[a-z0-9]{2,5}$/i, '');
+  if (/^(img|image|photo|pxl|dsc|scan|screenshot|capture)[\s_-]*[\d_-]*$/i.test(base)) return '';
+  if (/^[\d\s_-]*$/.test(base)) return '';
+  return base.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
+
+// -------------------------------------------------------------
+//  Liens temporaires (gardés en mémoire seulement)
+// -------------------------------------------------------------
+const liens = new Map();   // chemin → { url, cree }
+const lienValable = (chemin) => {
+  const l = liens.get(chemin);
+  return l && Date.now() - l.cree < RENOUVELER_APRES ? l.url : null;
+};
+
+async function demanderLiens(supabase, chemins) {
+  const manquants = [...new Set(chemins.filter(Boolean))].filter((c) => !lienValable(c));
+  if (manquants.length) {
+    const { data, error } = await supabase.storage.from(STOCKAGE).createSignedUrls(manquants, DUREE_LIEN);
+    if (error) throw error;
+    const cree = Date.now();
+    for (const d of data || []) if (d && d.signedUrl && !d.error) liens.set(d.path, { url: d.signedUrl, cree });
+  }
+  return Object.fromEntries(chemins.map((c) => [c, lienValable(c)]));
+}
+async function demanderLien(supabase, chemin, forcer = false) {
+  if (forcer) liens.delete(chemin);
+  const deja = lienValable(chemin);
+  if (deja) return deja;
+  const { data, error } = await supabase.storage.from(STOCKAGE).createSignedUrl(chemin, DUREE_LIEN);
+  if (error) throw error;
+  liens.set(chemin, { url: data.signedUrl, cree: Date.now() });
+  return data.signedUrl;
+}
+
+
+// -------------------------------------------------------------
+//  Préparation du fichier choisi
+// -------------------------------------------------------------
+function lireImage(fichier) {
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(fichier);
+    const image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); ok(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Cette image ne peut pas être lue. Essaie une autre photo.')); };
+    image.src = url;
+  });
+}
+function versJpeg(image, echelle, qualite) {
+  const largeur = Math.max(1, Math.round(image.naturalWidth * echelle));
+  const hauteur = Math.max(1, Math.round(image.naturalHeight * echelle));
+  const toile = document.createElement('canvas');
+  toile.width = largeur;
+  toile.height = hauteur;
+  const ctx = toile.getContext('2d');
+  ctx.fillStyle = '#fff';              // fond blanc (image transparente)
+  ctx.fillRect(0, 0, largeur, hauteur);
+  ctx.drawImage(image, 0, 0, largeur, hauteur);
+  return new Promise((ok, ko) => toile.toBlob(
+    (b) => (b ? ok(b) : ko(new Error('La photo n’a pas pu être préparée.'))), 'image/jpeg', qualite));
+}
+async function estUnPdf(fichier) {
+  try {
+    const debut = new Uint8Array(await fichier.slice(0, 1024).arrayBuffer());
+    const texte = String.fromCharCode(...debut);
+    return texte.includes('%PDF-');
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Lit le fichier choisi et le prépare pour l'envoi.
+ * Renvoie { type, fichier, vignette?, apercu?, taille, nom } ou lance une erreur lisible.
+ */
+async function preparerFichier(fichier) {
+  const nom = fichier.name || '';
+  const pdf = fichier.type === 'application/pdf' || /\.pdf$/i.test(nom);
+  if (pdf) {
+    if (!(await estUnPdf(fichier))) throw new Error('Ce fichier n’est pas un vrai PDF.');
+    if (fichier.size > TAILLE_MAX) {
+      throw new Error(`Ce PDF pèse ${poids(fichier.size)} : le maximum est 10${nbsp}Mo. Astuce : un PDF scanné avec l’iPhone est en général bien plus léger.`);
+    }
+    return { type: 'pdf', fichier, taille: fichier.size, nom };
+  }
+  const image = (fichier.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(nom);
+  if (!image) throw new Error('Seuls les PDF et les photos sont acceptés.');
+  const img = await lireImage(fichier);
+  const grand = Math.max(img.naturalWidth, img.naturalHeight);
+  const petit = Math.min(img.naturalWidth, img.naturalHeight);
+  const photo = await versJpeg(img, Math.min(1, PHOTO_TAILLE / grand), PHOTO_QUALITE);
+  const vignette = await versJpeg(img, Math.min(1, VIGNETTE_TAILLE / petit), 0.8);
+  if (photo.size > TAILLE_MAX) throw new Error('Cette photo reste trop lourde, même réduite.');
+  return { type: 'image', fichier: photo, vignette, apercu: URL.createObjectURL(photo), taille: photo.size, nom };
+}
+
+async function lireEspace(supabase) {
+  const { data, error } = await supabase.rpc('documents_espace_utilise');
+  if (error) throw error;
+  const documents = Number(data && data.documents) || 0;
+  const photos = Number(data && data.photos) || 0;
+  return { documents, photos, total: documents + photos };
+}
+
+
+// -------------------------------------------------------------
+//  Données gardées en mémoire entre deux écrans
+// -------------------------------------------------------------
+const etat = {
+  documents: [],
+  charge: false,
+  espace: null,
+  recherche: '',
+  filtre: 'tout',     // 'tout' ou un id de catégorie
+  defilement: 0,
+};
+let nettoyagePrecedent = null;
+
+async function chargerDocuments(supabase) {
+  const { data, error } = await supabase.from('documents').select(COLONNES);
+  if (error) throw error;
+  etat.documents = data;
+  etat.charge = true;
+}
+function memoriser(ligne) {
+  const i = etat.documents.findIndex((x) => x.id === ligne.id);
+  if (i >= 0) etat.documents[i] = ligne;
+  else etat.documents.push(ligne);
+}
+
+
+export async function afficherFichiers(zone, contexte, premier, second) {
+  if (nettoyagePrecedent) nettoyagePrecedent();
+  noterOnglet('fichiers');
+  if (premier === 'nouveau') return afficherFormulaire(zone, contexte, null);
+  if (premier && second === 'modifier') return afficherFormulaire(zone, contexte, premier);
+  if (premier) return afficherFiche(zone, contexte, premier);
+  return afficherListe(zone, contexte);
+}
+
+
+/** Supprime le fichier (et sa vignette) PUIS la ligne. Renvoie vrai si c'est fait. */
+async function supprimerDocument(supabase, message, d) {
+  if (!confirm(`Supprimer «${nbsp}${d.titre}${nbsp}» ?\nLe fichier sera effacé définitivement.`)) return false;
+  const chemins = [d.chemin, d.vignette].filter(Boolean);
+  const { error: erreurFichier } = await supabase.storage.from(STOCKAGE).remove(chemins);
+  if (erreurFichier) {
+    message(`Le fichier n’a pas pu être effacé : ${erreurFichier.message}`, 'erreur');
+    return false;
+  }
+  const { error } = await supabase.from('documents').delete().eq('id', d.id);
+  if (error) {
+    message(`Impossible de supprimer : ${error.message}`, 'erreur');
+    return false;
+  }
+  chemins.forEach((c) => liens.delete(c));
+  etat.documents = etat.documents.filter((x) => x.id !== d.id);
+  etat.espace = null;
+  message(`«${nbsp}${d.titre}${nbsp}» supprimé`, 'succes');
+  return true;
+}
+
+
+// =============================================================
+//  ÉCRAN 1 — LA LISTE
+// =============================================================
+async function afficherListe(zone, contexte) {
+  const { supabase, message } = contexte;
+
+  const recherche = barreRecherche({
+    placeholder: 'Rechercher un document…',
+    valeur: etat.recherche,
+    etiquettePlus: 'Ajouter un document',
+    onRecherche: (v) => { etat.recherche = v; dessiner(); },
+    onPlus: () => { etat.defilement = window.scrollY; aller('infos/fichiers/nouveau'); },
+  });
+  const zoneFiltres = h('div', { class: 'ip-puces', role: 'group', 'aria-label': 'Catégories' });
+  const zoneListe = h('div', { class: 'ip-liste' });
+  const zoneBas = h('div', {});
+  const zoneEspace = h('div', {});
+  zone.append(barreOnglets('fichiers'), recherche.element, zoneFiltres, zoneListe, zoneBas, zoneEspace);
+
+  function dessiner() {
+    if (!zoneListe.isConnected) return;
+    fermerLigneOuverte();
+
+    // Filtres : seulement les catégories qui ont des documents (dès 2).
+    const presentes = CATEGORIES.filter((c) => etat.documents.some((x) => categorie(x.categorie).id === c.id));
+    if (etat.filtre !== 'tout' && !presentes.some((c) => c.id === etat.filtre)) etat.filtre = 'tout';
+    vider(zoneFiltres);
+    if (presentes.length > 1) {
+      for (const c of [{ id: 'tout', nom: 'Tout' }, ...presentes.map((x) => ({ id: x.id, nom: `${x.icone} ${x.nom}` }))]) {
+        zoneFiltres.append(h('button', {
+          type: 'button',
+          class: `ip-puce${c.id === etat.filtre ? ' actif' : ''}`,
+          'aria-pressed': c.id === etat.filtre ? 'true' : 'false',
+          onclick: () => { etat.filtre = c.id; dessiner(); },
+        }, c.nom));
+      }
+    }
+
+    vider(zoneListe);
+    vider(zoneBas);
+    dessinerEspace();
+    if (!etat.documents.length) {
+      zoneListe.append(h('div', { class: 'carte ip-vide' },
+        h('p', { class: 'ip-vide-titre' }, 'Aucun document pour l’instant'),
+        h('p', { class: 'petit' }, 'Touche + pour ajouter un contrat, une facture, une photo de garantie…')));
+      return;
+    }
+
+    const visibles = etat.documents
+      .filter((d) => etat.filtre === 'tout' || categorie(d.categorie).id === etat.filtre)
+      .filter((d) => correspond(texteRecherche(d), etat.recherche));
+    if (!visibles.length) {
+      zoneListe.append(h('p', { class: 'vide ip-aucun' }, etat.recherche.trim()
+        ? `Aucun document ne correspond à «${nbsp}${etat.recherche.trim()}${nbsp}».`
+        : 'Aucun document dans cette catégorie.'));
+      return;
+    }
+
+    const aRemplir = [];
+    for (const cat of CATEGORIES) {
+      const liste = visibles.filter((d) => categorie(d.categorie).id === cat.id).sort(trier);
+      if (!liste.length) continue;
+      zoneListe.append(h('section', { class: 'ip-section' },
+        titreSection(`${cat.icone} ${cat.nom}`, liste.length),
+        h('ul', { class: 'glisse-liste' }, liste.map((d) => ligneDocument(d, aRemplir)))));
+    }
+    zoneBas.append(h('p', { class: 'petit centre ip-astuce' },
+      'Astuce : touche un document pour le voir, et fais glisser la ligne vers la gauche pour modifier ou supprimer.'));
+    remplirVignettes(aRemplir);
+  }
+
+  // ---------- Vignettes des photos (liens temporaires) ---------
+  async function remplirVignettes(aRemplir) {
+    if (!aRemplir.length) return;
+    try {
+      const urls = await demanderLiens(supabase, aRemplir.map((x) => x.chemin));
+      for (const { chemin, rond } of aRemplir) {
+        if (!urls[chemin] || !rond.isConnected) continue;
+        const img = h('img', { class: 'ip-vignette-image', alt: '', decoding: 'async' });
+        img.addEventListener('load', () => { rond.classList.add('avec-image'); rond.replaceChildren(img); });
+        img.src = urls[chemin];
+      }
+    } catch (e) {
+      console.warn('Fichiers : vignettes indisponibles', e);
+    }
+  }
+
+  // ---------- Une ligne ---------------------------------------
+  function ligneDocument(d, aRemplir) {
+    const cat = categorie(d.categorie);
+    const details = avecPoints([
+      d.date_document ? dateLongue(d.date_document) : null,
+      genreTexte(d),
+      poids(d.taille),
+      d.notes ? '📝' : null,
+    ]);
+    const rond = h('span', { class: `ip-rond ip-vignette${d.type === 'pdf' ? ' ip-vignette-pdf' : ''}`, 'aria-hidden': 'true' },
+      d.type === 'pdf' ? h('span', { class: 'ip-vignette-genre' }, 'PDF') : cat.icone);
+    if (d.vignette) aRemplir.push({ chemin: d.vignette, rond });
+
+    const li = ligneGlissable({
+      classe: 'ip-ligne',
+      contenu: [
+        rond,
+        h('span', { class: 'ip-texte' },
+          h('span', { class: 'ip-nom' }, d.titre),
+          h('span', { class: 'ip-details' }, details)),
+        h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›'),
+      ],
+      actions: [
+        { texte: 'Modifier', onclick: () => { etat.defilement = window.scrollY; aller(`infos/fichiers/${d.id}/modifier`); } },
+        { texte: 'Supprimer', classe: 'supprimer', onclick: async () => { if (await supprimerDocument(supabase, message, d)) { dessiner(); majEspace(); } } },
+      ],
+      onAppui: () => { etat.defilement = window.scrollY; aller(`infos/fichiers/${d.id}`); },
+    });
+    const bouton = li.querySelector('.glisse-avant');
+    if (bouton) bouton.setAttribute('aria-label', `${d.titre}, ${genreTexte(d)}. Touche pour voir le document.`);
+    return li;
+  }
+
+  // ---------- Espace utilisé ----------------------------------
+  function dessinerEspace() {
+    vider(zoneEspace);
+    if (!etat.espace) return;
+    zoneEspace.append(carteEspace(etat.espace));
+  }
+  async function majEspace() {
+    try {
+      etat.espace = await lireEspace(supabase);
+      if (zoneEspace.isConnected) dessinerEspace();
+    } catch (e) {
+      console.warn('Fichiers : espace utilisé indisponible', e);
+    }
+  }
+
+  // ---------- Chargement et synchro en direct -----------------
+  let minuteur = null;
+  function rechargerBientot() {
+    clearTimeout(minuteur);
+    minuteur = setTimeout(async () => {
+      try {
+        await chargerDocuments(supabase);
+        dessiner();
+        majEspace();
+      } catch (e) {
+        console.error('Fichiers : rechargement impossible', e);
+      }
+    }, 300);
+  }
+
+  const revenir = etat.defilement;
+  etat.defilement = 0;
+  if (etat.charge) {
+    dessiner();
+    requestAnimationFrame(() => window.scrollTo(0, revenir));
+    chargerDocuments(supabase).then(dessiner).catch((e) => console.error('Fichiers : rechargement impossible', e));
+  } else {
+    zoneListe.append(h('p', { class: 'chargement' }, 'Chargement…'));
+    try {
+      await chargerDocuments(supabase);
+      dessiner();
+    } catch (e) {
+      vider(zoneListe);
+      zoneListe.append(h('p', { class: 'vide' }, 'Impossible de charger les documents. Vérifie ta connexion.'));
+      message(e.message, 'erreur');
+    }
+  }
+  majEspace();
+
+  const canal = supabase
+    .channel('infos-documents')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'documents' }, rechargerBientot)
+    .subscribe((etatCanal) => {
+      if (etatCanal === 'CHANNEL_ERROR' || etatCanal === 'TIMED_OUT') {
+        console.warn('Fichiers : synchro en direct indisponible', etatCanal);
+      }
+    });
+  const auRetour = () => { if (document.visibilityState === 'visible') rechargerBientot(); };
+  document.addEventListener('visibilitychange', auRetour);
+
+  function nettoyer() {
+    supabase.removeChannel(canal);
+    document.removeEventListener('visibilitychange', auRetour);
+    window.removeEventListener('hashchange', nettoyer);
+    clearTimeout(minuteur);
+    nettoyagePrecedent = null;
+  }
+  window.addEventListener('hashchange', nettoyer);
+  nettoyagePrecedent = nettoyer;
+}
+
+/** Carte « Espace utilisé : 48 Mo sur 1 Go ». */
+function carteEspace(espace) {
+  const part = espace.total / ESPACE_MAX;
+  const niveau = part >= 1 ? 'plein' : part >= ESPACE_ALERTE ? 'alerte' : '';
+  const barre = h('span', { class: 'ip-espace-rempli' });
+  barre.style.width = `${Math.min(100, Math.max(espace.total > 0 ? 1.5 : 0, part * 100))}%`;
+  return h('section', { class: `carte ip-espace ${niveau}`.trim() },
+    h('div', { class: 'ip-espace-haut' },
+      h('span', { class: 'ip-espace-titre' }, 'Espace utilisé'),
+      h('span', { class: 'ip-espace-valeur' }, `${poids(espace.total)} sur 1${nbsp}Go`)),
+    h('div', {
+      class: 'ip-espace-barre', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100',
+      'aria-valuenow': String(Math.round(Math.min(1, part) * 100)), 'aria-label': 'Espace utilisé',
+    }, barre),
+    h('p', { class: 'petit ip-espace-detail' },
+      h('span', { class: 'ip-insecable' }, `Documents ${poids(espace.documents)}`), ' · ',
+      h('span', { class: 'ip-insecable' }, `Recettes ${poids(espace.photos)}`)),
+    niveau === 'plein'
+      ? h('p', { class: 'ip-espace-message' }, 'L’espace gratuit est plein : supprime d’anciens documents ou photos pour en ajouter.')
+      : niveau === 'alerte'
+        ? h('p', { class: 'ip-espace-message' }, 'Bientôt plein : pense à supprimer les documents qui ne servent plus.')
+        : null);
+}
+
+
+// =============================================================
+//  ÉCRAN 2 — LA FICHE D'UN DOCUMENT (lecture)
+// =============================================================
+async function lireDocument(supabase, id) {
+  let d = etat.documents.find((x) => x.id === id) || null;
+  if (!d) {
+    const { data } = await supabase.from('documents').select(COLONNES).eq('id', id).maybeSingle();
+    d = data || null;
+  }
+  return d;
+}
+
+function introuvable(zone) {
+  zone.append(h('div', { class: 'carte' },
+    h('p', {}, 'Ce document n’existe plus (il a peut-être été supprimé sur l’autre téléphone).'),
+    h('a', { class: 'bouton large', href: '#/infos/fichiers' }, '‹ Retour aux fichiers')));
+}
+
+async function afficherFiche(zone, contexte, id) {
+  const { supabase } = contexte;
+  const d = await lireDocument(supabase, id);
+  if (!d) return introuvable(zone);
+  const cat = categorie(d.categorie);
+  const photo = d.type === 'image';
+
+  // ---------- Aperçu ------------------------------------------
+  let image = null;
+  const apercu = photo
+    ? h('div', { class: 'carte ip-apercu ip-apercu-photo' },
+      h('span', { class: 'ip-apercu-attente', 'aria-hidden': 'true' }, cat.icone))
+    : h('div', { class: 'carte ip-apercu ip-apercu-pdf', 'aria-hidden': 'true' },
+      h('span', { class: 'ip-apercu-feuille' }, h('span', { class: 'ip-apercu-genre' }, 'PDF')));
+
+  // ---------- Bouton « Ouvrir » (vrai lien, préparé d'avance) --
+  // L'iPhone n'ouvre un lien que s'il existe AU MOMENT du toucher :
+  // le lien temporaire est donc demandé dès l'affichage de la fiche,
+  // puis renouvelé toutes les 4 minutes et au retour dans l'app.
+  const texteOuvrir = photo ? '🖼️ Ouvrir la photo' : '📄 Ouvrir le PDF';
+  const boutonOuvrir = h('a', {
+    class: 'bouton principal large ip-ouvrir inactif', target: '_blank', rel: 'noopener', 'aria-disabled': 'true',
+  }, 'Préparation…');
+  boutonOuvrir.addEventListener('click', (ev) => {
+    if (!boutonOuvrir.getAttribute('href')) ev.preventDefault();
+  });
+  const aideOuvrir = h('p', { class: 'petit centre ip-aide-ouvrir' },
+    `S’ouvre dans la visionneuse de l’iPhone : son bouton de partage permet de l’envoyer par e-mail ou WhatsApp.`);
+
+  let preparation = null;
+  let prepareLe = 0;
+  async function preparerLien(forcer = false) {
+    if (preparation) return preparation;
+    preparation = (async () => {
+      try {
+        const url = await demanderLien(supabase, d.chemin, forcer);
+        if (!boutonOuvrir.isConnected) return;
+        prepareLe = Date.now();
+        boutonOuvrir.setAttribute('href', url);
+        boutonOuvrir.classList.remove('inactif');
+        boutonOuvrir.removeAttribute('aria-disabled');
+        boutonOuvrir.textContent = texteOuvrir;
+        if (photo && !image) {
+          image = h('img', { class: 'ip-apercu-image', alt: d.titre, decoding: 'async' });
+          image.addEventListener('load', () => apercu.replaceChildren(h('a', {
+            class: 'ip-apercu-lien', href: url, target: '_blank', rel: 'noopener', 'aria-label': texteOuvrir,
+          }, image)));
+          image.src = url;
+        } else if (photo && image) {
+          const lien = apercu.querySelector('.ip-apercu-lien');
+          if (lien) lien.setAttribute('href', url);
+        }
+      } catch (e) {
+        console.warn('Fichiers : lien impossible', e);
+        if (!boutonOuvrir.isConnected) return;
+        boutonOuvrir.removeAttribute('href');
+        boutonOuvrir.classList.add('inactif');
+        boutonOuvrir.setAttribute('aria-disabled', 'true');
+        boutonOuvrir.textContent = 'Fichier indisponible';
+        aideOuvrir.textContent = navigator.onLine === false
+          ? 'Pas de connexion : réessaie quand le téléphone sera en ligne.'
+          : 'Le fichier est introuvable ou la connexion a échoué. Reviens sur cette page pour réessayer, ou supprime ce document.';
+      } finally {
+        preparation = null;
+      }
+    })();
+    return preparation;
+  }
+
+  // ---------- Détails -----------------------------------------
+  const lignes = [
+    h('div', { class: 'ip-detail-ligne' },
+      h('div', { class: 'ip-detail-lien' },
+        h('span', { class: 'ip-detail-nom' }, 'Date du document'),
+        h('span', { class: 'ip-detail-valeur' }, d.date_document ? dateLongue(d.date_document) : 'Sans date'))),
+    h('div', { class: 'ip-detail-ligne' },
+      h('div', { class: 'ip-detail-lien' },
+        h('span', { class: 'ip-detail-nom' }, 'Fichier'),
+        h('span', { class: 'ip-detail-valeur' }, `${genreTexte(d)} · ${poids(d.taille)} · ajouté le ${dateAjout(d.cree_le)}`))),
+  ];
+  if (d.notes) {
+    lignes.push(h('div', { class: 'ip-detail-bloc' },
+      h('span', { class: 'ip-detail-nom' }, '📝 Notes'),
+      h('span', { class: 'ip-detail-valeur ip-texte-long' }, d.notes)));
+  }
+
+  zone.append(h('div', {},
+    enteteFiche('Fichiers', 'infos/fichiers', `infos/fichiers/${d.id}/modifier`),
+    h('div', { class: 'ip-fiche-entete' },
+      h('span', { class: 'ip-grand-rond', 'aria-hidden': 'true' }, cat.icone),
+      h('div', { class: 'ip-fiche-titres' },
+        h('h2', { class: 'ip-fiche-titre' }, d.titre),
+        h('span', { class: 'ip-pilule' }, `${cat.icone} ${cat.nom}`))),
+    apercu,
+    boutonOuvrir,
+    aideOuvrir,
+    h('section', { class: 'carte ip-details-carte' }, lignes)));
+
+  // ---------- Lien préparé, renouvelé, nettoyé ----------------
+  preparerLien();
+  const minuteur = setInterval(() => preparerLien(true), RENOUVELER_APRES);
+  const auRetour = () => {
+    if (document.visibilityState === 'visible' && Date.now() - prepareLe >= RENOUVELER_APRES) {
+      boutonOuvrir.removeAttribute('href');
+      boutonOuvrir.classList.add('inactif');
+      boutonOuvrir.textContent = 'Préparation…';
+      preparerLien(true);
+    }
+  };
+  document.addEventListener('visibilitychange', auRetour);
+  function nettoyer() {
+    clearInterval(minuteur);
+    document.removeEventListener('visibilitychange', auRetour);
+    window.removeEventListener('hashchange', nettoyer);
+    nettoyagePrecedent = null;
+  }
+  window.addEventListener('hashchange', nettoyer);
+  nettoyagePrecedent = nettoyer;
+}
+
+
+// =============================================================
+//  ÉCRAN 3 — AJOUTER / MODIFIER UN DOCUMENT
+// =============================================================
+async function afficherFormulaire(zone, contexte, id) {
+  const { supabase, message, membre } = contexte;
+
+  let existant = null;
+  if (id) {
+    existant = await lireDocument(supabase, id);
+    if (!existant) return introuvable(zone);
+  }
+  const depart = existant || {
+    titre: '', categorie: etat.filtre !== 'tout' ? etat.filtre : 'divers', date_document: null, notes: '',
+  };
+  let choixCategorie = categorie(depart.categorie).id;
+  let dateDocument = depart.date_document || null;
+  let prepare = null;          // fichier prêt à l'envoi (nouveau document)
+  let titreTouche = Boolean(existant);
+  let modifie = false;
+
+  // ---------- Fichier (nouveau document seulement) ------------
+  const choixFichier = h('input', {
+    type: 'file', accept: 'application/pdf,.pdf,image/*', class: 'ip-fichier-cache', tabindex: '-1', 'aria-hidden': 'true',
+  });
+  const zoneFichier = h('div', { class: 'ip-zone-fichier' });
+
+  function dessinerZoneFichier(enCours = false) {
+    vider(zoneFichier);
+    if (enCours) {
+      zoneFichier.append(h('div', { class: 'ip-choisir ip-choisir-attente' },
+        h('span', { class: 'ip-choisir-icone', 'aria-hidden': 'true' }, '⏳'),
+        h('span', { class: 'ip-choisir-texte' }, h('span', { class: 'ip-choisir-titre' }, 'Préparation du fichier…'))));
+      return;
+    }
+    if (!prepare) {
+      zoneFichier.append(
+        h('button', { type: 'button', class: 'ip-choisir', onclick: () => choixFichier.click() },
+          h('span', { class: 'ip-choisir-icone', 'aria-hidden': 'true' }, '📎'),
+          h('span', { class: 'ip-choisir-texte' },
+            h('span', { class: 'ip-choisir-titre' }, 'Choisir le fichier'),
+            h('span', { class: 'ip-choisir-detail' }, `Photo ou PDF (10${nbsp}Mo max)`))),
+        h('p', { class: 'petit ip-note' },
+          'Plusieurs pages ? Scanne-les avec l’iPhone (app Fichiers › ••• › Scanner des documents), puis «\u00a0Choisir un fichier\u00a0».'));
+      return;
+    }
+    const vignette = prepare.type === 'image'
+      ? h('img', { class: 'ip-choisi-image', src: prepare.apercu, alt: '' })
+      : h('span', { class: 'ip-choisi-pdf', 'aria-hidden': 'true' }, 'PDF');
+    zoneFichier.append(h('div', { class: 'ip-choisi' },
+      vignette,
+      h('span', { class: 'ip-choisir-texte' },
+        h('span', { class: 'ip-choisir-titre' }, prepare.type === 'pdf' ? (prepare.nom || 'Document PDF') : 'Photo prête'),
+        h('span', { class: 'ip-choisir-detail' }, `${prepare.type === 'pdf' ? 'PDF' : 'Photo réduite'} · ${poids(prepare.taille)}`)),
+      h('button', { type: 'button', class: 'ip-mini-bouton', onclick: () => choixFichier.click() }, 'Changer')));
+  }
+
+  choixFichier.addEventListener('change', async () => {
+    const fichier = choixFichier.files && choixFichier.files[0];
+    choixFichier.value = '';
+    if (!fichier) return;
+    const avant = prepare;
+    dessinerZoneFichier(true);
+    try {
+      const nouveau = await preparerFichier(fichier);
+      if (avant && avant.apercu) URL.revokeObjectURL(avant.apercu);
+      prepare = nouveau;
+      modifie = true;
+      zoneFichier.classList.remove('ip-champ-erreur');
+      if (!titreTouche || !champTitre.value.trim()) {
+        const propose = titreDepuisNom(prepare.nom);
+        champTitre.value = propose;
+        titreTouche = false;
+      }
+      dessinerZoneFichier();
+      if (!champTitre.value.trim()) champTitre.focus();
+    } catch (e) {
+      prepare = avant;
+      dessinerZoneFichier();
+      message(e.message, 'erreur');
+    }
+  });
+
+  // ---------- Titre -------------------------------------------
+  const champTitre = h('input', {
+    type: 'text', id: 'document-titre', maxlength: 120, autocomplete: 'off',
+    autocapitalize: 'sentences', enterkeyhint: 'done', placeholder: 'Ex. : Contrat d’assurance habitation',
+  });
+  champTitre.value = depart.titre;
+  champTitre.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); champTitre.blur(); } });
+  champTitre.addEventListener('input', () => { titreTouche = true; champTitre.classList.remove('ip-champ-erreur'); });
+
+  const zoneCategories = pucesCategories(CATEGORIES, choixCategorie, (v) => { choixCategorie = v; modifie = true; });
+
+  // ---------- Date du document --------------------------------
+  const champDate = h('input', { type: 'date', class: 'ip-date-cachee', min: '1900-01-01', max: '2100-12-31', 'aria-label': 'Autre date' });
+  const zoneDates = h('div', { class: 'ip-dates', role: 'group', 'aria-label': 'Date du document' });
+  function dessinerDates() {
+    const auj = aujourdhui();
+    const autre = dateDocument && dateDocument !== auj;
+    const puce = (texte, actif, attributs = {}) => h('button', {
+      type: 'button', class: `ip-puce ip-puce-grille${actif ? ' actif' : ''}`, 'aria-pressed': actif ? 'true' : 'false', ...attributs,
+    }, texte);
+    champDate.value = dateDocument || '';
+    const etiquetteAutre = h('label', {
+      class: `ip-puce ip-puce-grille ip-puce-date${autre ? ' actif' : ''}`,
+      'aria-label': autre ? `Date : ${dateLongue(dateDocument)}. Toucher pour changer.` : 'Autre date',
+    }, autre ? `📅 ${dateCourte(dateDocument)}` : '📅 Autre', champDate);
+    zoneDates.replaceChildren(
+      puce('Sans date', !dateDocument, { onclick: () => { dateDocument = null; modifie = true; dessinerDates(); } }),
+      puce('Aujourd’hui', dateDocument === auj, { onclick: () => { dateDocument = auj; modifie = true; dessinerDates(); } }),
+      etiquetteAutre);
+  }
+  champDate.addEventListener('click', () => {
+    // Ordinateur : ouvrir le calendrier du navigateur.
+    if (typeof champDate.showPicker === 'function' && !/iPhone|iPad/.test(navigator.userAgent)) {
+      try { champDate.showPicker(); } catch (e) { /* déjà ouvert */ }
+    }
+  });
+  champDate.addEventListener('change', () => {
+    if (!champDate.value) return;
+    dateDocument = champDate.value;
+    modifie = true;
+    dessinerDates();
+  });
+  dessinerDates();
+
+  // ---------- Notes -------------------------------------------
+  const champNotes = texteGrandissant({
+    id: 'document-notes', rows: 2, maxlength: 2000, placeholder: 'N° de contrat, échéance, remarques…',
+  }, depart.notes);
+
+  // ---------- Enregistrer / annuler ---------------------------
+  const texteBouton = existant ? 'Enregistrer' : 'Ajouter';
+  const boutonEnregistrer = h('button', { type: 'button', class: 'bouton principal' }, texteBouton);
+  const boutonAnnuler = h('button', { type: 'button', class: 'bouton' }, 'Annuler');
+  const quitter = (idFiche) => (idFiche ? aller(`infos/fichiers/${idFiche}`, true) : aller('infos/fichiers', true));
+  let enCours = false;
+
+  boutonAnnuler.addEventListener('click', () => {
+    if (enCours) return;
+    if (modifie && !confirm('Abandonner les modifications ?')) return;
+    if (prepare && prepare.apercu) URL.revokeObjectURL(prepare.apercu);
+    quitter(existant && existant.id);
+  });
+
+  function echec(texte) {
+    enCours = false;
+    boutonEnregistrer.disabled = false;
+    boutonAnnuler.disabled = false;
+    boutonEnregistrer.textContent = texteBouton;
+    message(texte, 'erreur');
+  }
+
+  boutonEnregistrer.addEventListener('click', async () => {
+    if (enCours) return;
+    if (!existant && !prepare) {
+      zoneFichier.classList.add('ip-champ-erreur');
+      message('Choisis d’abord le fichier (photo ou PDF).', 'erreur');
+      return;
+    }
+    const titre = champTitre.value.trim();
+    if (!titre) {
+      message('Donne un titre au document.', 'erreur');
+      champTitre.classList.add('ip-champ-erreur');
+      champTitre.focus();
+      return;
+    }
+    const donnees = { titre, categorie: choixCategorie, date_document: dateDocument, notes: champNotes.value.trim() };
+    enCours = true;
+    boutonEnregistrer.disabled = true;
+    boutonAnnuler.disabled = true;
+
+    // ----- Modification : seulement le titre, la catégorie, la date et les notes.
+    if (existant) {
+      boutonEnregistrer.textContent = 'Enregistrement…';
+      const { data, error } = await supabase.from('documents').update(donnees).eq('id', existant.id).select(COLONNES).single();
+      if (error) return echec(`Impossible d’enregistrer : ${error.message}`);
+      memoriser(data);
+      modifie = false;
+      message('Document enregistré ✅', 'succes');
+      return quitter(data.id);
+    }
+
+    // ----- Nouveau : 1) assez de place ?
+    boutonEnregistrer.textContent = 'Envoi…';
+    try {
+      const espace = await lireEspace(supabase);
+      const ajout = prepare.taille + (prepare.vignette ? prepare.vignette.size : 0);
+      if (espace.total + ajout > ESPACE_MAX) {
+        return echec(`Plus assez de place : ${poids(espace.total)} utilisés sur 1${nbsp}Go. Supprime d’anciens documents pour en ajouter.`);
+      }
+    } catch (e) {
+      console.warn('Fichiers : espace utilisé indisponible', e);   // on tente quand même
+    }
+
+    // 2) le fichier (et sa vignette) dans le stockage
+    const numero = crypto.randomUUID();
+    const extension = prepare.type === 'pdf' ? 'pdf' : 'jpg';
+    const chemin = `${membre.foyer_id}/${numero}.${extension}`;
+    const vignette = prepare.vignette ? `${membre.foyer_id}/${numero}-vignette.jpg` : null;
+    const options = { contentType: prepare.type === 'pdf' ? 'application/pdf' : 'image/jpeg', upsert: false };
+    const stockage = supabase.storage.from(STOCKAGE);
+    boutonEnregistrer.textContent = `Envoi… (${poids(prepare.taille)})`;
+    const envoi = await stockage.upload(chemin, prepare.fichier, options);
+    if (envoi.error) return echec(`Le fichier n’a pas pu être envoyé : ${envoi.error.message}`);
+    if (vignette) {
+      const envoiVignette = await stockage.upload(vignette, prepare.vignette, { contentType: 'image/jpeg', upsert: false });
+      if (envoiVignette.error) {
+        stockage.remove([chemin]);
+        return echec(`La photo n’a pas pu être envoyée : ${envoiVignette.error.message}`);
+      }
+    }
+
+    // 3) la fiche du document
+    boutonEnregistrer.textContent = 'Enregistrement…';
+    const { data, error } = await supabase.from('documents')
+      .insert({ ...donnees, chemin, vignette, type: prepare.type, taille: prepare.taille })
+      .select(COLONNES).single();
+    if (error) {
+      stockage.remove([chemin, vignette].filter(Boolean));
+      return echec(`Impossible d’enregistrer : ${error.message}`);
+    }
+    if (prepare.apercu) URL.revokeObjectURL(prepare.apercu);
+    memoriser(data);
+    etat.espace = null;
+    modifie = false;
+    message('Document ajouté ✅', 'succes');
+    quitter(data.id);
+  });
+
+  async function supprimer() {
+    if (await supprimerDocument(supabase, message, existant)) quitter(null);
+  }
+
+  // ---------- Mise en page ------------------------------------
+  const blocFichier = existant
+    ? h('section', { class: 'carte ip-carte' },
+      h('div', { class: 'ip-choisi' },
+        existant.type === 'pdf'
+          ? h('span', { class: 'ip-choisi-pdf', 'aria-hidden': 'true' }, 'PDF')
+          : h('span', { class: 'ip-choisi-pdf ip-choisi-photo', 'aria-hidden': 'true' }, '🖼️'),
+        h('span', { class: 'ip-choisir-texte' },
+          h('span', { class: 'ip-choisir-titre' }, genreTexte(existant)),
+          h('span', { class: 'ip-choisir-detail' }, `${poids(existant.taille)} · ajouté le ${dateAjout(existant.cree_le)}`))),
+      h('p', { class: 'petit ip-note' }, 'Le fichier ne se change pas : pour le remplacer, supprime ce document puis ajoute le nouveau.'))
+    : h('section', { class: 'carte ip-carte' }, zoneFichier, choixFichier);
+
+  const formulaire = h('div', { class: 'ip-formulaire' },
+    h('a', {
+      class: 'ip-retour',
+      href: existant ? `#/infos/fichiers/${existant.id}` : '#/infos/fichiers',
+      onclick: (ev) => { ev.preventDefault(); boutonAnnuler.click(); },
+    }, existant ? '‹ Fiche' : '‹ Fichiers'),
+    h('h2', { class: 'ip-formulaire-titre' }, existant ? 'Modifier le document' : 'Nouveau document'),
+
+    blocFichier,
+
+    h('section', { class: 'carte ip-carte ip-champs' },
+      h('label', { for: 'document-titre' }, 'Titre'),
+      champTitre,
+      h('label', {}, 'Catégorie'),
+      zoneCategories,
+      h('label', {}, 'Date du document'),
+      zoneDates),
+
+    h('section', { class: 'carte ip-carte ip-champs' },
+      h('label', { for: 'document-notes' }, 'Notes'),
+      champNotes),
+
+    h('p', { class: 'petit ip-rappel' }, `🔒 ${RAPPEL_SECURITE}`),
+
+    existant
+      ? h('button', { type: 'button', class: 'bouton discret large ip-supprimer', onclick: supprimer }, '🗑️ Supprimer le document')
+      : null,
+
+    h('div', { class: 'ip-barre-bas' }, boutonAnnuler, boutonEnregistrer));
+  formulaire.addEventListener('input', (ev) => { if (ev.target !== choixFichier) modifie = true; });
+
+  if (!existant) dessinerZoneFichier();
+  zone.append(formulaire);
+}
