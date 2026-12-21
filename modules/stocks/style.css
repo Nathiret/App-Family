@@ -1,0 +1,433 @@
+/* =============================================================
+   STYLE DU MODULE « STOCK / PLACARDS »
+   =============================================================
+   Utilise les couleurs définies en haut de core/style.css.
+   Les lignes « glisser à gauche » et le compteur « − 2 + » ont
+   leur style dans core/style.css. Même langage visuel que les
+   Tâches (champ + bouton « + », puces, sections, formulaire).
+   ============================================================= */
+
+/* ---------- Ajout rapide : champ + bouton « + » ---------- */
+.stocks-ajout {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.stocks-ajout input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 0.85rem;
+}
+/* « + » dessiné avec deux petits traits (toujours bien centré) */
+.stocks-plus {
+  position: relative;
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 0;
+  border-radius: var(--rayon-champ);
+}
+.stocks-plus::before,
+.stocks-plus::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+.stocks-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+
+/* Choix rapides sous le champ (une ligne qui défile) */
+.stocks-rapide,
+.stocks-puces {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: 0.5rem -1rem 0;
+  padding: 0 1rem 2px;
+  scroll-padding: 0 1rem;
+}
+.stocks-puces { margin-top: 0.6rem; }
+.stocks-rapide:empty,
+.stocks-puces:empty { display: none; }
+.stocks-rapide::-webkit-scrollbar,
+.stocks-puces::-webkit-scrollbar { display: none; }
+
+/* ---------- Puces (filtres, emplacements, dates) ---------- */
+.stocks-puce {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--bord-champ);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.stocks-puce.actif {
+  background: var(--puce-active);
+  border-color: var(--puce-active);
+  color: var(--surface);
+}
+.stocks-puce:active { transform: scale(0.97); }
+.stocks-puce-rapide { background: var(--accent-doux); font-weight: 600; }
+.stocks-puce-rapide.options { background: var(--surface); font-weight: 400; color: var(--greige-fonce); }
+
+/* ---------- Bandeau « n articles à racheter » ---------- */
+.stocks-bandeau {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0.65rem 0.9rem;
+  border-color: var(--pilule-orange-bord);
+  background: var(--pilule-orange-fond);
+  color: var(--pilule-orange-texte);
+  text-decoration: none;
+}
+.stocks-bandeau:active { transform: scale(0.99); }
+.stocks-bandeau-icone { flex: none; font-size: 1.35rem; line-height: 1; }
+.stocks-bandeau-textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stocks-bandeau-titre { font-weight: 700; line-height: 1.3; }
+.stocks-bandeau-sous { font-size: 0.84rem; line-height: 1.3; opacity: 0.85; }
+.stocks-bandeau-fleche { flex: none; font-size: 1.5rem; line-height: 1; opacity: 0.7; }
+
+/* ---------- Sections ---------- */
+.stocks-liste { margin-top: 1.1rem; }
+.stocks-section { margin-bottom: 1.1rem; }
+.stocks-section-titre {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0.4rem 0.5rem;
+  font-size: 0.76rem;          /* 13 px */
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
+}
+.stocks-section-perime .stocks-section-titre { color: var(--pilule-orange-texte); }
+.stocks-section-perime.alerte .stocks-section-titre { color: var(--erreur); }
+.stocks-section-nombre {
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--greige-moyen);
+}
+
+/* ---------- Une ligne : nom + détails | − n + ---------- */
+.stocks-ligne .glisse-avant {
+  min-height: 52px;
+  gap: 0.5rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.9rem;
+}
+/* Pas de surbrillance de toute la ligne quand on touche − / + */
+.stocks-ligne .glisse-avant:active { background: var(--surface); }
+.stocks-texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stocks-nom {
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.stocks-details {
+  font-size: 0.8rem;
+  color: var(--greige-fonce);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stocks-etat.bas { color: var(--pilule-orange-texte); font-weight: 600; }
+.stocks-etat.epuise { color: var(--erreur); font-weight: 600; }
+.stocks-ligne.epuisee .stocks-nom { color: var(--greige-fonce); }
+
+/* Compteur de la ligne : grandes zones à toucher (44 px) */
+.stocks-compteur {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.stocks-bouton {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.stocks-bouton:active { background-color: var(--accent-doux); }
+/* − et + dessinés dans un petit rond (toujours bien centrés) */
+.stocks-bouton::before,
+.stocks-bouton.plus::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--texte);
+  transform: translate(-50%, -50%);
+}
+.stocks-bouton.plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+.stocks-bouton {
+  background-image: radial-gradient(circle at center, transparent 13.5px, var(--bord-champ) 14px, transparent 14.5px);
+}
+.stocks-bouton.inactif { opacity: 0.3; }
+.stocks-bouton.inactif:active { background-color: transparent; }
+.stocks-nombre {
+  min-width: 1.9rem;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stocks-ligne.epuisee .stocks-nombre { color: var(--erreur); }
+
+/* ---------- Liste vide ---------- */
+.stocks-vide { text-align: center; padding: 1.4rem 1rem 1.1rem; margin-top: 0.2rem; }
+.stocks-vide-titre { font-weight: 600; margin-bottom: 0.2rem; }
+.stocks-vide .petit { margin: 0; }
+.stocks-astuce { margin-top: 0.6rem; }
+
+/* ---------- Formulaire ---------- */
+.stocks-retour {
+  display: inline-block;
+  margin: -0.3rem 0 0.3rem;
+  padding: 0.3rem 0;
+  font-size: 1rem;
+  text-decoration: none;
+  color: var(--accent);
+}
+.stocks-formulaire-titre { font-size: 1.15rem; margin: 0 0 0.6rem 0.2rem; }
+.stocks-carte { padding: 0.8rem 0.9rem 0.85rem; }
+
+/* Champs compacts (texte à 17 px pour éviter le zoom de l'iPhone) */
+.stocks-champs input[type="text"],
+.stocks-champs select {
+  height: 42px;
+  padding: 0 0.7rem;
+}
+.stocks-champs textarea {
+  padding: 0.55rem 0.7rem;
+  resize: none;
+  line-height: 1.4;
+}
+.stocks-champs label {
+  margin: 0.65rem 0 0.25rem;
+  font-size: 0.8rem;
+}
+.stocks-champs > label:first-child { margin-top: 0; }
+
+/* Quantité et unité côte à côte */
+.stocks-ligne-champs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.7rem;
+  align-items: end;
+}
+.stocks-quantite { display: flex; }
+.stocks-champs input.stocks-quantite-champ {
+  width: 3.4rem;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--separateur);
+  border-right: 1px solid var(--separateur);
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.stocks-champs input.stocks-quantite-champ:focus { outline: none; background: var(--accent-doux); }
+
+/* Emplacements : puces qui passent à la ligne */
+.stocks-emplacements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* À racheter : boutons côte à côte (comme « Pour qui » des tâches) */
+.stocks-segments {
+  display: grid;
+  grid-template-columns: repeat(3, auto);   /* chaque choix garde sa place */
+  gap: 3px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--onglets-fond);
+}
+.stocks-segment {
+  min-height: 38px;
+  padding: 0 0.5rem;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stocks-segment.actif {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.12);
+}
+.stocks-seuil {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+.stocks-seuil[hidden] { display: none; }
+.stocks-seuil-texte { font-weight: 500; white-space: nowrap; }
+.stocks-phrase { margin: 0.55rem 0 0; font-size: 0.84rem; line-height: 1.35; }
+.stocks-phrase:empty { display: none; }
+.stocks-phrase.alerte { color: var(--pilule-orange-texte); font-weight: 600; }
+
+/* Péremption : 2 puces côte à côte */
+.stocks-dates {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 0.4rem;
+}
+.stocks-dates .stocks-puce { justify-content: center; }
+.stocks-champs .stocks-puce-date {
+  position: relative;
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--texte);
+  overflow: hidden;
+}
+.stocks-champs .stocks-puce-date.actif { color: var(--surface); }
+/* Le vrai champ date est invisible, posé sur la puce : un appui
+   ouvre le calendrier de l'iPhone. */
+.stocks-champ-date {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  font-size: 17px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.stocks-supprimer { min-height: 44px; margin: 0 0 0.6rem; }
+
+/* Barre Annuler / Enregistrer collée en bas de l'écran */
+.stocks-barre-bas {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.5rem;
+  margin: 1rem -1rem calc(-2rem - var(--bas));
+  padding: 0.6rem 1rem calc(0.6rem + var(--bas));
+  background: var(--fond-voile);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--greige);
+}
+.stocks-barre-bas .bouton { min-height: 48px; white-space: nowrap; }
+
+/* ---------- Écran « À racheter » ---------- */
+.stocks-entete-choix {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0 0.3rem 0.5rem;
+}
+.stocks-entete-choix .petit { margin: 0; }
+.stocks-lien-tout {
+  flex: none;
+  border: none;
+  background: transparent;
+  padding: 0.3rem 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.stocks-choix-liste {
+  list-style: none;
+  margin: 0 0 1.1rem;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon-liste);
+  box-shadow: var(--ombre);
+  overflow: hidden;
+}
+.stocks-choix-liste > li + li { border-top: 1px solid var(--separateur); }
+.stocks-choix {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 52px;
+  padding: 0.35rem 0.9rem;
+  border: none;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.stocks-choix:active { background: var(--accent-doux); }
+.stocks-choix.inactif { cursor: default; opacity: 0.55; }
+.stocks-case {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 2px solid var(--greige-moyen);
+}
+.stocks-case::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 6px;
+  height: 11px;
+  border-right: 2.5px solid #fff;
+  border-bottom: 2.5px solid #fff;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0);
+}
+.stocks-choix.coche .stocks-case { background: var(--puce-active); border-color: var(--puce-active); }
+.stocks-choix.coche .stocks-case::after { transform: translate(-50%, -50%) rotate(45deg) scale(1); }
+.stocks-case.deja { border-style: dashed; }
+.stocks-rayon { flex: none; font-size: 1.15rem; line-height: 1; }
+.stocks-deja .stocks-choix-liste { box-shadow: none; }

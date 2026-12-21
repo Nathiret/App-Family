@@ -3,9 +3,10 @@
 // =============================================================
 //  Page radiale (même style que le tableau de bord, sur le fond
 //  des sections) qui regroupe les sections de la maison :
-//  Budget commun (actif), puis Stock / Placards, Infos pratiques,
-//  Enfants, Listes / Idées et Maison / Travaux (« Bientôt » tant
-//  que leur module n'existe pas).
+//  Budget commun et Stock / Placards (actifs), puis Infos
+//  pratiques, Enfants, Listes / Idées (Cadeaux) et Carnet de
+//  maison (« Bientôt » tant que leur module n'existe pas).
+//  L'« id » d'une bulle est celui de son module (son dossier).
 //
 //  Réglages : la liste BULLES ci-dessous (x = centre de la bulle,
 //  y = haut du cercle, en px dans une zone de 390 × 660). Pour
@@ -21,11 +22,11 @@ import { niveauxContour } from '../../core/usage.js';
 
 // taille = taille du nom (px) ; largeur = largeur max de la pilule.
 const BULLES = [
-  { id: 'stock',    nom: 'Stock / Placards', x: 195, y: 36,  icone: 'icones/modules/stock.svg', taille: 14 },
+  { id: 'stocks',   nom: 'Stock / Placards', x: 195, y: 36,  icone: 'icones/modules/stock.svg', taille: 14 },
   { id: 'infos',    nom: 'Infos pratiques',  x: 58,  y: 166, icone: 'icones/modules/infos.svg', taille: 14 },
   { id: 'enfants',  nom: 'Enfants',          x: 332, y: 166, icone: 'icones/modules/enfants.svg' },
   { id: 'listes',   nom: 'Listes / Idées',   x: 112, y: 354, icone: 'icones/modules/listes.svg', taille: 15 },
-  { id: 'travaux',  nom: 'Maison / Travaux', x: 282, y: 354, icone: 'icones/modules/travaux.svg', taille: 14 },
+  { id: 'travaux',  nom: 'Carnet de maison', x: 282, y: 354, icone: 'icones/modules/travaux.svg', taille: 14 },
   { id: 'budget',   nom: 'Budget commun',    x: 195, y: 500, icone: 'icones/modules/budget.svg', taille: 15 },
 ];
 
@@ -55,16 +56,34 @@ export default {
     zone.append(racine);
     plan.ajuster();
 
-    // Pilule du budget : « 2 à payer » (jamais de montant).
-    if (modules.some((m) => m.id === 'budget')) {
-      try {
-        const { nombreAPayer } = await import('../budget/module.js');
-        const n = await nombreAPayer(supabase);
-        if (n) ecrirePastille(plan.pastilles.budget, `${n} à payer`, { ton: 'po' });
-        else ecrirePastille(plan.pastilles.budget, 'Rien à payer');
-      } catch (e) {
-        console.error('Maison et Infos : pilule du budget indisponible', e);
-      }
-    }
+    // Les pilules se remplissent en même temps.
+    const actif = (id) => modules.some((m) => m.id === id);
+    await Promise.all([
+      // Budget : « 2 à payer » (jamais de montant).
+      actif('budget') && (async () => {
+        try {
+          const { nombreAPayer } = await import('../budget/module.js');
+          const n = await nombreAPayer(supabase);
+          if (n) ecrirePastille(plan.pastilles.budget, `${n} à payer`, { ton: 'po' });
+          else ecrirePastille(plan.pastilles.budget, 'Rien à payer');
+        } catch (e) {
+          console.error('Maison et Infos : pilule du budget indisponible', e);
+        }
+      })(),
+      // Stock : « 3 à racheter » (orange s'il y a des produits bientôt périmés).
+      actif('stocks') && (async () => {
+        try {
+          const { resumeStock } = await import('../stocks/module.js');
+          const { aRacheter, bientotPerimes } = await resumeStock(supabase);
+          const pilule = plan.pastilles.stocks;
+          if (aRacheter) ecrirePastille(pilule, `${aRacheter} à racheter`, { ton: bientotPerimes ? 'po' : '' });
+          else if (bientotPerimes) {
+            ecrirePastille(pilule, `${bientotPerimes} bientôt périmé${bientotPerimes > 1 ? 's' : ''}`, { ton: 'po' });
+          } else ecrirePastille(pilule, 'Rien à racheter');
+        } catch (e) {
+          console.error('Maison et Infos : pilule du stock indisponible', e);
+        }
+      })(),
+    ]);
   },
 };
