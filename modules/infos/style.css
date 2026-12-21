@@ -1,0 +1,600 @@
+/* =============================================================
+   STYLE DU MODULE « INFOS PRATIQUES »
+   =============================================================
+   Utilise les couleurs définies en haut de core/style.css.
+   Les lignes « glisser à gauche » ont leur style dans
+   core/style.css. Même langage visuel que les Tâches et le Stock
+   (onglets, champ + bouton « + », puces, sections, formulaire)
+   et que l'aperçu d'un événement du Calendrier (fiches).
+   ============================================================= */
+
+.ip-formulaire [hidden],
+.ip-qr[hidden],
+.ip-propositions[hidden] { display: none !important; }
+
+/* ---------- Onglets : Contacts | Infos | Fichiers ---------- */
+.ip-onglets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 0.75rem;
+  border-radius: 14px;
+  background: var(--onglets-fond);
+}
+.ip-onglet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 38px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ip-onglet.actif {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.12);
+}
+.ip-onglet-nombre {
+  min-width: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--greige);
+  color: var(--greige-fonce);
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  text-align: center;
+}
+
+/* ---------- Recherche + bouton « + » ---------- */
+.ip-ajout {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.ip-ajout input.ip-recherche {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 0.85rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.ip-plus {
+  position: relative;
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 0;
+  border-radius: var(--rayon-champ);
+}
+.ip-plus::before,
+.ip-plus::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+.ip-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+
+/* ---------- Puces (filtres, catégories) ---------- */
+.ip-puces {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: 0.6rem -1rem 0;
+  padding: 0 1rem 2px;
+  scroll-padding: 0 1rem;
+}
+.ip-puces:empty { display: none; }
+.ip-puces::-webkit-scrollbar { display: none; }
+.ip-puce {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--bord-champ);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.ip-puce.actif {
+  background: var(--puce-active);
+  border-color: var(--puce-active);
+  color: var(--surface);
+}
+.ip-puce:active { transform: scale(0.97); }
+
+/* ---------- Sections ---------- */
+.ip-liste { margin-top: 1.1rem; }
+.ip-section { margin-bottom: 1.1rem; }
+.ip-section-titre {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0.4rem 0.5rem;
+  font-size: 0.76rem;          /* 13 px */
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
+}
+.ip-section-nombre { font-weight: 500; letter-spacing: 0; color: var(--greige-moyen); }
+
+/* ---------- Une ligne : rond | nom + détails | 📞 ou › ---------- */
+.ip-ligne .glisse-avant {
+  min-height: 56px;
+  gap: 0.7rem;
+  padding: 0.35rem 0.35rem 0.35rem 0.75rem;
+}
+.ip-rond {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-doux);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.ip-texte {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ip-nom {
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ip-details {
+  font-size: 0.8rem;
+  color: var(--greige-fonce);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 📞 : grande zone à toucher (44 px), dessinée dans un rond */
+.ip-appel {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  background-image: radial-gradient(circle at center, var(--accent-doux) 16.5px, transparent 17px);
+}
+.ip-appel:active { background-color: var(--accent-doux); }
+.ip-fleche {
+  flex: none;
+  width: 28px;
+  text-align: center;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--fleche);
+}
+
+/* ---------- Liste vide ---------- */
+.ip-vide { text-align: center; padding: 1.4rem 1rem 1.1rem; margin-top: 0.2rem; }
+.ip-vide-titre { font-weight: 600; margin-bottom: 0.2rem; }
+.ip-vide .petit { margin: 0; }
+.ip-aucun { padding: 2rem 1rem; }
+.ip-astuce { margin-top: 0.6rem; }
+
+/* ---------- Fiche (lecture) ---------- */
+.ip-fiche-haut {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: -0.3rem 0 0.7rem;
+}
+.ip-retour {
+  display: inline-block;
+  padding: 0.3rem 0;
+  font-size: 1rem;
+  text-decoration: none;
+  color: var(--accent);
+}
+.ip-formulaire > .ip-retour { margin: -0.3rem 0 0.3rem; }
+.ip-modifier {
+  padding: 0.3rem 0 0.3rem 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--accent);
+}
+.ip-modifier:active { opacity: 0.6; }
+.ip-fiche-entete {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0 0 1rem 0.1rem;
+}
+.ip-grand-rond {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 2px solid var(--anneau);
+  box-shadow: 0 0 0 2px var(--fond), 0 0 0 3.5px var(--anneau-doux);
+  font-size: 1.9rem;
+  line-height: 1;
+}
+.ip-fiche-titres { flex: 1; min-width: 0; }
+.ip-fiche-titre {
+  margin: 0 0 0.3rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ip-pilule {
+  display: inline-block;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--bord-champ);
+  background: var(--surface);
+  font-size: 0.85rem;
+  color: var(--greige-fonce);
+}
+.ip-etoile {
+  flex: none;
+  align-self: flex-start;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--greige-moyen);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.ip-etoile.actif { color: #C98A1E; }
+.ip-etoile:active { background: var(--accent-doux); }
+.ip-epingle { font-size: 1.35rem; opacity: 0.35; filter: grayscale(1); }
+.ip-epingle.actif { opacity: 1; filter: none; }
+
+/* 4 boutons : Appeler · SMS · E-mail · Waze */
+.ip-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+.ip-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 64px;
+  border-radius: 16px;
+  border: 1px solid var(--greige);
+  background: var(--surface);
+  box-shadow: var(--ombre);
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ip-action:active { background: var(--accent-doux); }
+.ip-action-icone { font-size: 1.35rem; line-height: 1.2; }
+.ip-action.inactif { opacity: 0.4; box-shadow: none; color: var(--greige-fonce); }
+.ip-action.inactif:active { background: var(--surface); }
+
+/* Carte des détails : une ligne par numéro, e-mail, adresse, notes */
+.ip-details-carte { padding: 0; overflow: hidden; }
+.ip-detail-ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 58px;
+  padding: 0.25rem 0.45rem 0.25rem 0.95rem;
+}
+.ip-detail-ligne + .ip-detail-ligne,
+.ip-detail-ligne + .ip-detail-bloc,
+.ip-detail-bloc + .ip-detail-bloc,
+.ip-detail-bloc + .ip-detail-ligne { border-top: 1px solid var(--separateur); }
+.ip-detail-lien {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+a.ip-detail-lien:active { opacity: 0.6; }
+.ip-detail-nom { display: block; font-size: 0.85rem; color: var(--greige-fonce); }
+.ip-detail-valeur { display: block; font-size: 1.03rem; overflow-wrap: anywhere; }
+.ip-detail-tel { color: var(--accent); font-weight: 500; }
+.ip-detail-mini {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  text-decoration: none;
+  background-image: radial-gradient(circle at center, var(--accent-doux) 16.5px, transparent 17px);
+}
+.ip-detail-mini:active { background-color: var(--accent-doux); }
+.ip-detail-bloc { padding: 0.7rem 0.95rem 0.8rem; }
+.ip-texte-long { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.1rem 0 0; }
+.ip-boutons-carte {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+.ip-bouton-carte { min-height: 46px; border-radius: 14px; margin: 0; }
+.ip-vcard { min-height: 48px; margin-top: 0; }
+
+/* Mémo : texte en entier */
+.ip-memo-texte { padding: 1rem 1.05rem; }
+.ip-memo-texte .ip-texte-long { margin: 0; line-height: 1.5; }
+.ip-copier-tout { min-height: 48px; margin-top: 0; }
+
+/* Wi-Fi : petits boutons Afficher / Copier */
+.ip-detail-wifi { gap: 0.4rem; padding-right: 0.7rem; }
+.ip-mini-bouton {
+  flex: none;
+  min-height: 34px;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--bord-champ);
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ip-mini-bouton:active { background: var(--accent-doux); }
+.ip-mot-de-passe { letter-spacing: 0.12em; }
+.ip-mot-de-passe.visible {
+  letter-spacing: 0.02em;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.98rem;
+}
+.ip-bouton-qr { min-height: 50px; margin-top: 0; }
+.ip-qr {
+  margin-top: 0.9rem;
+  padding: 1.1rem 1rem 0.9rem;
+  background: #fff;
+  border: 1px solid var(--greige);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+}
+.ip-qr-dessin { display: block; width: min(68vw, 260px); height: auto; margin: 0 auto; }
+.ip-qr-aide { margin: 0.8rem 0 0; line-height: 1.4; }
+
+/* ---------- Formulaire ---------- */
+.ip-formulaire-titre { font-size: 1.15rem; margin: 0 0 0.6rem 0.2rem; }
+.ip-carte { padding: 0.8rem 0.9rem 0.85rem; }
+
+/* Champs compacts (texte à 17 px pour éviter le zoom de l'iPhone) */
+.ip-champs input[type="text"],
+.ip-champs input[type="tel"],
+.ip-champs input[type="email"] {
+  height: 42px;
+  padding: 0 0.7rem;
+}
+.ip-champs textarea {
+  padding: 0.55rem 0.7rem;
+  resize: none;
+  line-height: 1.4;
+}
+.ip-champs label {
+  margin: 0.65rem 0 0.25rem;
+  font-size: 0.8rem;
+}
+.ip-champs > label:first-child { margin-top: 0; }
+.ip-champs input.ip-champ-erreur { border-color: var(--erreur); outline-color: var(--erreur); }
+
+.ip-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Interrupteur (même dessin que la page 🔔 Alertes) */
+.ip-ligne-interrupteur {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  margin-top: 0.6rem;
+  font-weight: 500;
+}
+.ip-interrupteur {
+  flex: none;
+  position: relative;
+  width: 51px;
+  height: 31px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--greige-moyen);
+  cursor: pointer;
+  transition: background 0.18s;
+}
+.ip-interrupteur::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(90, 60, 40, 0.3);
+  transition: transform 0.18s;
+}
+.ip-interrupteur[aria-checked="true"] { background: var(--accent); }
+.ip-interrupteur[aria-checked="true"]::after { transform: translateX(20px); }
+
+/* Téléphone : numéro | étiquette */
+.ip-ligne-tel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.ip-lien-ajout {
+  display: block;
+  margin: 0.55rem 0 0;
+  padding: 0.3rem 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Mot de passe Wi-Fi : masqué par des points (sans être un champ
+   « mot de passe », que l'iPhone voudrait enregistrer). */
+.ip-ligne-mdp {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ip-ligne-mdp input { flex: 1; min-width: 0; }
+.ip-masque { -webkit-text-security: disc; text-security: disc; }
+.ip-voir { min-height: 42px; border-radius: var(--rayon-champ); }
+
+/* Segments : Mémo | Wi-Fi, WPA | WEP | Ouvert */
+.ip-segments {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--onglets-fond);
+}
+.ip-genres { margin: 0 0 0.75rem; }
+.ip-segment {
+  min-height: 38px;
+  padding: 0 0.5rem;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--greige-fonce);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ip-segment.actif {
+  background: var(--surface);
+  color: var(--texte);
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.12);
+}
+.ip-phrase { margin: 0.5rem 0 0; font-size: 0.84rem; line-height: 1.35; }
+
+/* Propositions d'adresses (même dessin que le Lieu du calendrier) */
+.ip-propositions {
+  margin-top: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--greige);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(90, 60, 40, 0.16);
+}
+.ip-proposition-section {
+  margin: 0.65rem 0.9rem 0.2rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--titre-section);
+}
+.ip-proposition {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-top: 1px solid var(--separateur);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ip-proposition-section + .ip-proposition { border-top: 0; }
+.ip-proposition:active { background: var(--accent-doux); }
+.ip-proposition-icone { flex: none; width: 24px; text-align: center; }
+.ip-proposition-texte { flex: 1; min-width: 0; }
+.ip-proposition-titre { display: block; font-size: 1.03rem; overflow-wrap: anywhere; }
+.ip-proposition-detail { display: block; font-size: 0.85rem; color: var(--greige-fonce); overflow-wrap: anywhere; }
+.ip-proposition-attribution { padding: 0.25rem 0.8rem 0.5rem; text-align: right; font-size: 0.72rem; color: var(--greige-fonce); }
+.ip-note { margin: 0.5rem 0.1rem 0.2rem; line-height: 1.35; }
+
+.ip-rappel { margin: -0.2rem 0.4rem 0.9rem; line-height: 1.4; }
+.ip-supprimer { min-height: 44px; margin: 0 0 0.6rem; }
+
+/* Barre Annuler / Enregistrer collée en bas de l'écran */
+.ip-barre-bas {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.5rem;
+  margin: 1rem -1rem calc(-2rem - var(--bas));
+  padding: 0.6rem 1rem calc(0.6rem + var(--bas));
+  background: var(--fond-voile);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--greige);
+}
+.ip-barre-bas .bouton { min-height: 48px; white-space: nowrap; }
