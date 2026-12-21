@@ -31,6 +31,7 @@ const TABLES = [
   'depenses',
   'plafonds_budget',
   'notifications',
+  'stocks',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
@@ -135,6 +136,9 @@ const FONCTIONS_SERVEUR = [
     parametres: { p_endpoint: 'https://web.push.apple.com/test', p_p256dh: 'x', p_auth: 'x', p_appareil: 'test' } },
   // Réservée aux personnes connectées (échéances automatiques du budget).
   { nom: 'budget_mettre_a_jour', libelle: 'refusée aux visiteurs', parametres: {} },
+  // Réservée aux personnes connectées (boutons − / + du stock).
+  { nom: 'stock_ajuster', libelle: 'refusée aux visiteurs',
+    parametres: { p_id: '00000000-0000-0000-0000-000000000000', p_delta: 1 } },
 ];
 
 async function testerFonctionServeur({ nom, parametres, libelle = 'réservée au serveur' }) {
