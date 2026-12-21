@@ -293,11 +293,11 @@
 .ip-epingle { font-size: 1.35rem; opacity: 0.35; filter: grayscale(1); }
 .ip-epingle.actif { opacity: 1; filter: none; }
 
-/* 4 boutons : Appeler · SMS · E-mail · Waze */
+/* 5 boutons : Appeler · SMS · WhatsApp · E-mail · Waze */
 .ip-actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.5rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
   margin-bottom: 0.9rem;
 }
 .ip-action {
@@ -312,12 +312,19 @@
   background: var(--surface);
   box-shadow: var(--ombre);
   color: var(--accent);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
   text-decoration: none;
 }
 .ip-action:active { background: var(--accent-doux); }
 .ip-action-icone { font-size: 1.35rem; line-height: 1.2; }
+/* Petits écrans : « WhatsApp » reste sur une ligne */
+@media (max-width: 370px) {
+  .ip-actions { gap: 0.3rem; }
+  .ip-action { font-size: 0.7rem; letter-spacing: -0.02em; }
+}
 .ip-action.inactif { opacity: 0.4; box-shadow: none; color: var(--greige-fonce); }
 .ip-action.inactif:active { background: var(--surface); }
 

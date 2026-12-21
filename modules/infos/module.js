@@ -48,6 +48,13 @@ export const CATEGORIES = [
   { id: 'divers',        icone: '📦', nom: 'Divers' },
 ];
 
+// WhatsApp : indicatif ajouté aux numéros écrits sans indicatif
+// (« 0470 12 34 56 » → 32 470 12 34 56). En Belgique, seuls les
+// numéros de GSM (04…) ont WhatsApp : un numéro fixe n'a pas de
+// bouton WhatsApp. Un numéro étranger (+33…, 0033…) est pris tel quel.
+const INDICATIF_PAYS = '32';
+const DEBUT_GSM = '4';
+
 // Recherche d'adresses (Photon, basé sur OpenStreetMap : même
 // service que le Lieu du calendrier). Les résultats proches de
 // Lasne passent en premier, puis la Belgique avant le reste.
@@ -75,6 +82,21 @@ function numeroComposable(tel) {
 }
 const lienAppel = (tel) => `tel:${numeroComposable(tel)}`;
 const lienSms = (tel) => `sms:${numeroComposable(tel)}`;
+
+/** Numéro au format WhatsApp (« 32470123456 »), ou null si ce n'est pas un GSM. */
+function numeroWhatsApp(tel) {
+  const t = String(tel || '').trim();
+  const chiffres = t.replace(/\D/g, '');
+  let international;
+  if (t.startsWith('+')) international = chiffres;
+  else if (chiffres.startsWith('00')) international = chiffres.slice(2);
+  else if (chiffres.startsWith('0')) international = INDICATIF_PAYS + chiffres.slice(1);
+  else return null;
+  if (international.length < 8 || international.length > 15) return null;
+  if (international.startsWith(INDICATIF_PAYS) && !international.slice(INDICATIF_PAYS.length).startsWith(DEBUT_GSM)) return null;
+  return international;
+}
+const lienWhatsApp = (numero) => `https://wa.me/${numero}`;
 
 /** Ce qu'on donne à Waze / Plans : l'adresse seule si c'est « Nom · adresse ». */
 function adressePourCarte(adresse) {
@@ -376,6 +398,8 @@ async function afficherFiche(zone, contexte, id) {
   if (!c) return introuvable(zone);
   const cat = categorie(c.categorie);
   const premierTel = c.telephone1 || c.telephone2;
+  // WhatsApp : le premier numéro qui est un GSM.
+  const whatsapp = numeroWhatsApp(c.telephone1) || numeroWhatsApp(c.telephone2);
 
   // ---------- Étoile « favori » -------------------------------
   const etoile = h('button', {
@@ -396,7 +420,7 @@ async function afficherFiche(zone, contexte, id) {
     message(valeur ? 'Ajouté aux favoris ★' : 'Retiré des favoris', 'succes');
   });
 
-  // ---------- Les 4 boutons d'action --------------------------
+  // ---------- Les 5 boutons d'action --------------------------
   const action = (icone, texte, href, nouvelOnglet) => (href
     ? h('a', { class: 'ip-action', href, ...(nouvelOnglet ? { target: '_blank', rel: 'noopener' } : {}) },
       h('span', { class: 'ip-action-icone', 'aria-hidden': 'true' }, icone), h('span', {}, texte))
@@ -405,6 +429,7 @@ async function afficherFiche(zone, contexte, id) {
   const actions = h('div', { class: 'ip-actions' },
     action('📞', 'Appeler', premierTel ? lienAppel(premierTel) : null),
     action('💬', 'SMS', premierTel ? lienSms(premierTel) : null),
+    action('📲', 'WhatsApp', whatsapp ? lienWhatsApp(whatsapp) : null, true),
     action('✉️', 'E-mail', c.email ? `mailto:${c.email}` : null),
     action('🚗', 'Waze', c.adresse ? lienWaze(c.adresse) : null, true));
 
