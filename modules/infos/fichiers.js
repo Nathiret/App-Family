@@ -3,8 +3,9 @@
 // =============================================================
 //  - Ajouter : un PDF (10 Mo max) ou une photo (réduite dans le
 //    téléphone avant l'envoi, comme celles des recettes).
-//    Plusieurs pages : scanner de l'iPhone (app Fichiers ›
-//    ••• › Scanner des documents), puis « Choisir un fichier ».
+//    Plusieurs pages : plusieurs photos (choisies ensemble ou
+//    ajoutées avec « + Page ») sont réduites puis réunies en UN
+//    seul PDF, fabriqué dans le téléphone (aucune bibliothèque).
 //  - Fiche : aperçu, bouton « Ouvrir » (visionneuse de l'iPhone,
 //    avec son bouton de partage), date, notes.
 //  - Le fichier lui-même ne se modifie jamais : seuls le titre,
@@ -53,6 +54,12 @@ const PHOTO_TAILLE = 2000;
 const PHOTO_QUALITE = 0.85;
 const VIGNETTE_TAILLE = 160;              // plus petit côté de la vignette (liste)
 
+// Plusieurs photos → un PDF : nombre de pages maximum et largeur
+// de la page dans le PDF (595 points = largeur d'une feuille A4 ;
+// la hauteur suit la photo).
+const PAGES_MAX = 20;
+const PAGE_LARGEUR_PDF = 595.28;
+
 // Poids maximum d'un fichier (= réglage du stockage dans la base).
 const TAILLE_MAX = 10 * 1024 * 1024;      // 10 Mo
 
@@ -82,7 +89,7 @@ export function poids(octets) {
   if (n < 1024 * 1024) return `${nombre(Math.max(1, Math.round(n / 1024)), 0)}${nbsp}Ko`;
   if (n < 1024 * 1024 * 1024) {
     const mo = n / (1024 * 1024);
-    return `${nombre(mo < 10 ? Math.round(mo * 10) / 10 : Math.round(mo), 1)}${nbsp}Mo`;
+    return `${nombre(mo < 100 ? Math.round(mo * 10) / 10 : Math.round(mo), 1)}${nbsp}Mo`;
   }
   return `${nombre(Math.round((n / (1024 * 1024 * 1024)) * 100) / 100, 2)}${nbsp}Go`;
 }
@@ -199,29 +206,91 @@ async function estUnPdf(fichier) {
   }
 }
 
-/**
- * Lit le fichier choisi et le prépare pour l'envoi.
- * Renvoie { type, fichier, vignette?, apercu?, taille, nom } ou lance une erreur lisible.
- */
-async function preparerFichier(fichier) {
-  const nom = fichier.name || '';
-  const pdf = fichier.type === 'application/pdf' || /\.pdf$/i.test(nom);
-  if (pdf) {
-    if (!(await estUnPdf(fichier))) throw new Error('Ce fichier n’est pas un vrai PDF.');
-    if (fichier.size > TAILLE_MAX) {
-      throw new Error(`Ce PDF pèse ${poids(fichier.size)} : le maximum est 10${nbsp}Mo. Astuce : un PDF scanné avec l’iPhone est en général bien plus léger.`);
-    }
-    return { type: 'pdf', fichier, taille: fichier.size, nom };
+const estPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+const estImage = (f) => (f.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name || '');
+
+/** Vérifie un PDF choisi. Renvoie { fichier, taille, nom } ou lance une erreur lisible. */
+async function lirePdf(fichier) {
+  if (!(await estUnPdf(fichier))) throw new Error('Ce fichier n’est pas un vrai PDF.');
+  if (fichier.size > TAILLE_MAX) {
+    throw new Error(`Ce PDF pèse ${poids(fichier.size)} : le maximum est 10${nbsp}Mo. Astuce : prends plutôt les pages en photo ici, elles seront réduites et réunies en un seul PDF.`);
   }
-  const image = (fichier.type || '').startsWith('image/') || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(nom);
-  if (!image) throw new Error('Seuls les PDF et les photos sont acceptés.');
+  return { fichier, taille: fichier.size, nom: fichier.name || '' };
+}
+
+/** Réduit une photo : une « page » (2000 px) + une vignette. */
+async function preparerPhoto(fichier) {
+  if (!estImage(fichier)) throw new Error('Seuls les PDF et les photos sont acceptés.');
   const img = await lireImage(fichier);
   const grand = Math.max(img.naturalWidth, img.naturalHeight);
   const petit = Math.min(img.naturalWidth, img.naturalHeight);
-  const photo = await versJpeg(img, Math.min(1, PHOTO_TAILLE / grand), PHOTO_QUALITE);
+  const echelle = Math.min(1, PHOTO_TAILLE / grand);
+  const photo = await versJpeg(img, echelle, PHOTO_QUALITE);
   const vignette = await versJpeg(img, Math.min(1, VIGNETTE_TAILLE / petit), 0.8);
   if (photo.size > TAILLE_MAX) throw new Error('Cette photo reste trop lourde, même réduite.');
-  return { type: 'image', fichier: photo, vignette, apercu: URL.createObjectURL(photo), taille: photo.size, nom };
+  return {
+    fichier: photo,
+    vignette,
+    apercu: URL.createObjectURL(vignette),
+    largeur: Math.max(1, Math.round(img.naturalWidth * echelle)),
+    hauteur: Math.max(1, Math.round(img.naturalHeight * echelle)),
+    taille: photo.size,
+    nom: fichier.name || '',
+  };
+}
+
+/**
+ * Réunit des photos JPEG en un seul PDF (une photo par page).
+ * Un PDF accepte une photo JPEG telle quelle : rien n'est recompressé.
+ */
+export async function construirePdf(pages) {
+  const enc = new TextEncoder();
+  const morceaux = [];
+  const positions = [];
+  let longueur = 0;
+  const ecrire = (x) => {
+    const octets = typeof x === 'string' ? enc.encode(x) : x;
+    morceaux.push(octets);
+    longueur += octets.length;
+  };
+  const nombre = (v) => String(Math.round(v * 100) / 100);
+  const total = 2 + pages.length * 3;   // catalogue, pages, puis 3 objets par page
+
+  ecrire('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+  positions[1] = longueur;
+  ecrire('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  positions[2] = longueur;
+  const enfants = pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  ecrire(`2 0 obj\n<< /Type /Pages /Kids [${enfants}] /Count ${pages.length} >>\nendobj\n`);
+
+  for (let i = 0; i < pages.length; i += 1) {
+    const p = pages[i];
+    const nPage = 3 + i * 3;
+    const nContenu = nPage + 1;
+    const nImage = nPage + 2;
+    const l = PAGE_LARGEUR_PDF;
+    const ht = (PAGE_LARGEUR_PDF * p.hauteur) / p.largeur;
+    const dessin = `q ${nombre(l)} 0 0 ${nombre(ht)} 0 0 cm /Im0 Do Q`;
+    const jpeg = new Uint8Array(await p.fichier.arrayBuffer());
+
+    positions[nPage] = longueur;
+    ecrire(`${nPage} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${nombre(l)} ${nombre(ht)}] `
+      + `/Resources << /XObject << /Im0 ${nImage} 0 R >> >> /Contents ${nContenu} 0 R >>\nendobj\n`);
+    positions[nContenu] = longueur;
+    ecrire(`${nContenu} 0 obj\n<< /Length ${dessin.length} >>\nstream\n${dessin}\nendstream\nendobj\n`);
+    positions[nImage] = longueur;
+    ecrire(`${nImage} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${p.largeur} /Height ${p.hauteur} `
+      + `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    ecrire(jpeg);
+    ecrire('\nendstream\nendobj\n');
+  }
+
+  const debutTable = longueur;
+  let table = `xref\n0 ${total + 1}\n0000000000 65535 f \n`;
+  for (let n = 1; n <= total; n += 1) table += `${String(positions[n]).padStart(10, '0')} 00000 n \n`;
+  ecrire(table);
+  ecrire(`trailer\n<< /Size ${total + 1} /Root 1 0 R >>\nstartxref\n${debutTable}\n%%EOF\n`);
+  return new Blob(morceaux, { type: 'application/pdf' });
 }
 
 async function lireEspace(supabase) {
@@ -662,71 +731,158 @@ async function afficherFormulaire(zone, contexte, id) {
   };
   let choixCategorie = categorie(depart.categorie).id;
   let dateDocument = depart.date_document || null;
-  let prepare = null;          // fichier prêt à l'envoi (nouveau document)
+  let pdfChoisi = null;        // PDF choisi tel quel (nouveau document)
+  let pages = [];              // ou photos : 1 = une photo, 2 et plus = un PDF
   let titreTouche = Boolean(existant);
   let modifie = false;
 
   // ---------- Fichier (nouveau document seulement) ------------
+  // « remplacer » : premier choix ou « Changer » ; « ajouter » : « + Page ».
+  let modeChoix = 'remplacer';
   const choixFichier = h('input', {
-    type: 'file', accept: 'application/pdf,.pdf,image/*', class: 'ip-fichier-cache', tabindex: '-1', 'aria-hidden': 'true',
+    type: 'file', accept: 'application/pdf,.pdf,image/*', multiple: true,
+    class: 'ip-fichier-cache', tabindex: '-1', 'aria-hidden': 'true',
   });
   const zoneFichier = h('div', { class: 'ip-zone-fichier' });
+  const ouvrirChoix = (mode) => { modeChoix = mode; choixFichier.click(); };
+  const poidsPages = () => pages.reduce((t, p) => t + p.taille, 0);
+  const oublierPages = () => { pages.forEach((p) => URL.revokeObjectURL(p.apercu)); pages = []; };
 
-  function dessinerZoneFichier(enCours = false) {
+  function dessinerZoneFichier(enCours = '') {
     vider(zoneFichier);
     if (enCours) {
       zoneFichier.append(h('div', { class: 'ip-choisir ip-choisir-attente' },
         h('span', { class: 'ip-choisir-icone', 'aria-hidden': 'true' }, '⏳'),
-        h('span', { class: 'ip-choisir-texte' }, h('span', { class: 'ip-choisir-titre' }, 'Préparation du fichier…'))));
+        h('span', { class: 'ip-choisir-texte' }, h('span', { class: 'ip-choisir-titre' }, enCours))));
       return;
     }
-    if (!prepare) {
+
+    // 1) Rien de choisi
+    if (!pdfChoisi && !pages.length) {
       zoneFichier.append(
-        h('button', { type: 'button', class: 'ip-choisir', onclick: () => choixFichier.click() },
+        h('button', { type: 'button', class: 'ip-choisir', onclick: () => ouvrirChoix('remplacer') },
           h('span', { class: 'ip-choisir-icone', 'aria-hidden': 'true' }, '📎'),
           h('span', { class: 'ip-choisir-texte' },
             h('span', { class: 'ip-choisir-titre' }, 'Choisir le fichier'),
             h('span', { class: 'ip-choisir-detail' }, `Photo ou PDF (10${nbsp}Mo max)`))),
         h('p', { class: 'petit ip-note' },
-          'Plusieurs pages ? Scanne-les avec l’iPhone (app Fichiers › ••• › Scanner des documents), puis «\u00a0Choisir un fichier\u00a0».'));
+          'Plusieurs pages ? Choisis plusieurs photos d’un coup, ou ajoute-les une par une avec «\u00a0+ Page\u00a0» : elles seront réunies en un seul PDF.'));
       return;
     }
-    const vignette = prepare.type === 'image'
-      ? h('img', { class: 'ip-choisi-image', src: prepare.apercu, alt: '' })
-      : h('span', { class: 'ip-choisi-pdf', 'aria-hidden': 'true' }, 'PDF');
-    zoneFichier.append(h('div', { class: 'ip-choisi' },
-      vignette,
-      h('span', { class: 'ip-choisir-texte' },
-        h('span', { class: 'ip-choisir-titre' }, prepare.type === 'pdf' ? (prepare.nom || 'Document PDF') : 'Photo prête'),
-        h('span', { class: 'ip-choisir-detail' }, `${prepare.type === 'pdf' ? 'PDF' : 'Photo réduite'} · ${poids(prepare.taille)}`)),
-      h('button', { type: 'button', class: 'ip-mini-bouton', onclick: () => choixFichier.click() }, 'Changer')));
+
+    // 2) Un PDF choisi tel quel
+    if (pdfChoisi) {
+      zoneFichier.append(h('div', { class: 'ip-choisi' },
+        h('span', { class: 'ip-choisi-pdf', 'aria-hidden': 'true' }, 'PDF'),
+        h('span', { class: 'ip-choisir-texte' },
+          h('span', { class: 'ip-choisir-titre' }, pdfChoisi.nom || 'Document PDF'),
+          h('span', { class: 'ip-choisir-detail' }, `PDF · ${poids(pdfChoisi.taille)}`)),
+        h('button', { type: 'button', class: 'ip-mini-bouton', onclick: () => ouvrirChoix('remplacer') }, 'Changer')));
+      return;
+    }
+
+    // 3) Une ou plusieurs photos (pages)
+    const tuiles = pages.map((p, i) => h('div', { class: 'ip-page' },
+      h('img', { class: 'ip-page-image', src: p.apercu, alt: `Page ${i + 1}` }),
+      pages.length > 1 ? h('span', { class: 'ip-page-numero', 'aria-hidden': 'true' }, String(i + 1)) : null,
+      h('button', {
+        type: 'button', class: 'ip-page-retirer', 'aria-label': `Retirer la page ${i + 1}`,
+        onclick: () => {
+          URL.revokeObjectURL(p.apercu);
+          pages = pages.filter((x) => x !== p);
+          modifie = true;
+          dessinerZoneFichier();
+        },
+      })));
+    if (pages.length < PAGES_MAX) {
+      tuiles.push(h('button', { type: 'button', class: 'ip-page ip-page-ajout', onclick: () => ouvrirChoix('ajouter') },
+        h('span', { class: 'ip-page-plus', 'aria-hidden': 'true' }), h('span', {}, 'Page')));
+    }
+    const resume = pages.length === 1
+      ? `1 photo · ${poids(poidsPages())}`
+      : `${pages.length} pages → un seul PDF · ${poids(poidsPages())}`;
+    zoneFichier.append(
+      h('div', { class: 'ip-pages' }, tuiles),
+      h('p', { class: 'petit ip-note ip-pages-resume' }, resume,
+        pages.length === 1 ? ' · «\u00a0+ Page\u00a0» pour en faire un PDF de plusieurs pages' : null));
   }
 
   choixFichier.addEventListener('change', async () => {
-    const fichier = choixFichier.files && choixFichier.files[0];
+    const fichiers = [...(choixFichier.files || [])];
     choixFichier.value = '';
-    if (!fichier) return;
-    const avant = prepare;
-    dessinerZoneFichier(true);
-    try {
-      const nouveau = await preparerFichier(fichier);
-      if (avant && avant.apercu) URL.revokeObjectURL(avant.apercu);
-      prepare = nouveau;
-      modifie = true;
-      zoneFichier.classList.remove('ip-champ-erreur');
-      if (!titreTouche || !champTitre.value.trim()) {
-        const propose = titreDepuisNom(prepare.nom);
-        champTitre.value = propose;
-        titreTouche = false;
+    if (!fichiers.length) return;
+    const ajout = modeChoix === 'ajouter';
+    const lesPdf = fichiers.filter(estPdf);
+
+    // Un PDF se choisit seul, jamais avec des photos.
+    if (lesPdf.length) {
+      if (ajout || fichiers.length > 1) {
+        message('Un PDF se choisit seul : il ne peut pas être mélangé à des photos.', 'erreur');
+        return;
+      }
+      dessinerZoneFichier('Préparation du fichier…');
+      try {
+        const pdf = await lirePdf(fichiers[0]);
+        oublierPages();
+        pdfChoisi = pdf;
+        modifie = true;
+        zoneFichier.classList.remove('ip-champ-erreur');
+        if (!titreTouche || !champTitre.value.trim()) {
+          champTitre.value = titreDepuisNom(pdf.nom);
+          titreTouche = false;
+        }
+      } catch (e) {
+        message(e.message, 'erreur');
       }
       dessinerZoneFichier();
-      if (!champTitre.value.trim()) champTitre.focus();
-    } catch (e) {
-      prepare = avant;
-      dessinerZoneFichier();
-      message(e.message, 'erreur');
+      return;
     }
+
+    // Des photos : ajoutées aux pages (ou à la place de ce qu'il y avait).
+    let nouvelles = ajout ? pages.slice() : [];
+    const place = PAGES_MAX - nouvelles.length;
+    const aTraiter = fichiers.slice(0, Math.max(0, place));
+    let refus = fichiers.length > aTraiter.length ? `${PAGES_MAX} pages au maximum : les autres photos n’ont pas été ajoutées.` : '';
+    for (let i = 0; i < aTraiter.length; i += 1) {
+      dessinerZoneFichier(aTraiter.length > 1 ? `Préparation des photos… (${i + 1}/${aTraiter.length})` : 'Préparation de la photo…');
+      try {
+        const page = await preparerPhoto(aTraiter[i]);
+        const total = nouvelles.reduce((t, p) => t + p.taille, 0) + page.taille;
+        if (nouvelles.length >= 1 && total > TAILLE_MAX) {
+          URL.revokeObjectURL(page.apercu);
+          refus = `Le document atteindrait ${poids(total)} (maximum 10${nbsp}Mo) : fais-en deux documents.`;
+          break;
+        }
+        nouvelles.push(page);
+      } catch (e) {
+        refus = e.message;
+      }
+    }
+    if (!ajout) {
+      oublierPages();
+      if (nouvelles.length) pdfChoisi = null;
+    }
+    if (nouvelles.length || !ajout) {
+      pages = nouvelles;
+      if (pages.length) {
+        modifie = true;
+        zoneFichier.classList.remove('ip-champ-erreur');
+        if (!titreTouche && pages.length === 1) champTitre.value = titreDepuisNom(pages[0].nom);
+      }
+    }
+    dessinerZoneFichier();
+    if (refus) message(refus, 'erreur');
+    else if (pages.length && !champTitre.value.trim() && !ajout) champTitre.focus();
   });
+
+  /** Ce qui sera envoyé : le PDF choisi, la photo seule, ou un PDF fabriqué. */
+  async function fichierAEnvoyer() {
+    if (pdfChoisi) return { type: 'pdf', fichier: pdfChoisi.fichier, taille: pdfChoisi.taille, vignette: null };
+    if (pages.length === 1) return { type: 'image', fichier: pages[0].fichier, taille: pages[0].taille, vignette: pages[0].vignette };
+    const pdf = await construirePdf(pages);
+    if (pdf.size > TAILLE_MAX) throw new Error(`Le PDF pèserait ${poids(pdf.size)} (maximum 10${nbsp}Mo) : retire une page ou fais-en deux documents.`);
+    return { type: 'pdf', fichier: pdf, taille: pdf.size, vignette: null };
+  }
 
   // ---------- Titre -------------------------------------------
   const champTitre = h('input', {
@@ -787,7 +943,7 @@ async function afficherFormulaire(zone, contexte, id) {
   boutonAnnuler.addEventListener('click', () => {
     if (enCours) return;
     if (modifie && !confirm('Abandonner les modifications ?')) return;
-    if (prepare && prepare.apercu) URL.revokeObjectURL(prepare.apercu);
+    oublierPages();
     quitter(existant && existant.id);
   });
 
@@ -801,7 +957,7 @@ async function afficherFormulaire(zone, contexte, id) {
 
   boutonEnregistrer.addEventListener('click', async () => {
     if (enCours) return;
-    if (!existant && !prepare) {
+    if (!existant && !pdfChoisi && !pages.length) {
       zoneFichier.classList.add('ip-champ-erreur');
       message('Choisis d’abord le fichier (photo ou PDF).', 'erreur');
       return;
@@ -829,11 +985,20 @@ async function afficherFormulaire(zone, contexte, id) {
       return quitter(data.id);
     }
 
-    // ----- Nouveau : 1) assez de place ?
+    // ----- Nouveau : 0) le fichier final (PDF fabriqué si plusieurs pages)
+    let envoi;
+    try {
+      boutonEnregistrer.textContent = pages.length > 1 ? 'Préparation du PDF…' : 'Envoi…';
+      envoi = await fichierAEnvoyer();
+    } catch (e) {
+      return echec(e.message);
+    }
+
+    // 1) assez de place ?
     boutonEnregistrer.textContent = 'Envoi…';
     try {
       const espace = await lireEspace(supabase);
-      const ajout = prepare.taille + (prepare.vignette ? prepare.vignette.size : 0);
+      const ajout = envoi.taille + (envoi.vignette ? envoi.vignette.size : 0);
       if (espace.total + ajout > ESPACE_MAX) {
         return echec(`Plus assez de place : ${poids(espace.total)} utilisés sur 1${nbsp}Go. Supprime d’anciens documents pour en ajouter.`);
       }
@@ -843,16 +1008,16 @@ async function afficherFormulaire(zone, contexte, id) {
 
     // 2) le fichier (et sa vignette) dans le stockage
     const numero = crypto.randomUUID();
-    const extension = prepare.type === 'pdf' ? 'pdf' : 'jpg';
+    const extension = envoi.type === 'pdf' ? 'pdf' : 'jpg';
     const chemin = `${membre.foyer_id}/${numero}.${extension}`;
-    const vignette = prepare.vignette ? `${membre.foyer_id}/${numero}-vignette.jpg` : null;
-    const options = { contentType: prepare.type === 'pdf' ? 'application/pdf' : 'image/jpeg', upsert: false };
+    const vignette = envoi.vignette ? `${membre.foyer_id}/${numero}-vignette.jpg` : null;
+    const options = { contentType: envoi.type === 'pdf' ? 'application/pdf' : 'image/jpeg', upsert: false };
     const stockage = supabase.storage.from(STOCKAGE);
-    boutonEnregistrer.textContent = `Envoi… (${poids(prepare.taille)})`;
-    const envoi = await stockage.upload(chemin, prepare.fichier, options);
-    if (envoi.error) return echec(`Le fichier n’a pas pu être envoyé : ${envoi.error.message}`);
+    boutonEnregistrer.textContent = `Envoi… (${poids(envoi.taille)})`;
+    const resultat = await stockage.upload(chemin, envoi.fichier, options);
+    if (resultat.error) return echec(`Le fichier n’a pas pu être envoyé : ${resultat.error.message}`);
     if (vignette) {
-      const envoiVignette = await stockage.upload(vignette, prepare.vignette, { contentType: 'image/jpeg', upsert: false });
+      const envoiVignette = await stockage.upload(vignette, envoi.vignette, { contentType: 'image/jpeg', upsert: false });
       if (envoiVignette.error) {
         stockage.remove([chemin]);
         return echec(`La photo n’a pas pu être envoyée : ${envoiVignette.error.message}`);
@@ -862,13 +1027,13 @@ async function afficherFormulaire(zone, contexte, id) {
     // 3) la fiche du document
     boutonEnregistrer.textContent = 'Enregistrement…';
     const { data, error } = await supabase.from('documents')
-      .insert({ ...donnees, chemin, vignette, type: prepare.type, taille: prepare.taille })
+      .insert({ ...donnees, chemin, vignette, type: envoi.type, taille: envoi.taille })
       .select(COLONNES).single();
     if (error) {
       stockage.remove([chemin, vignette].filter(Boolean));
       return echec(`Impossible d’enregistrer : ${error.message}`);
     }
-    if (prepare.apercu) URL.revokeObjectURL(prepare.apercu);
+    oublierPages();
     memoriser(data);
     etat.espace = null;
     modifie = false;
