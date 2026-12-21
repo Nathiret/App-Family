@@ -23,6 +23,9 @@
 //  Bruxelles, par la fonction serveur « alertes-envoi » (étape 5.5).
 //  « ⏰ Rappel de tâche » (colonne rappel_tache_actif) : script
 //  11-rappels-taches.sql (refonte R7).
+//  « 🥫 Bientôt périmé » (colonne perime_actif, éteint par défaut) :
+//  script 12b-stocks-alerte.sql (étape 7.1d) ; la ligne n'est
+//  montrée que si le module Stock / Placards est actif.
 //
 //  Les textes affichés sont écrits directement ici : pour en
 //  changer un, cherche la phrase dans ce fichier et modifie-la.
@@ -37,6 +40,7 @@ const ATTENTE_MAX_MS = 10000;
 // ---------- Réglages de départ (mêmes valeurs que 05d-alertes-reglages.sql)
 const DEFAUTS = {
   resume_actif: true, confie_actif: true, veille_actif: true, rappel_actif: true, rappel_tache_actif: true,
+  perime_actif: false,
   heure_resume: '07:30', heure_veille: '20:00', weekend: false, afficher_titres: true,
 };
 const COLONNES_REGLAGES = Object.keys(DEFAUTS).join(', ');
@@ -163,6 +167,7 @@ export async function afficherAlertes(zone, contexte) {
   if (nettoyagePrecedent) nettoyagePrecedent();
   const { supabase, message } = contexte;
   const moi = contexte.utilisateur.id;
+  const stockActif = (contexte.modules || []).some((m) => m.id === 'stocks');
 
   let appareils = [];          // mes inscriptions (toutes)
   let endpointIci = null;      // l'adresse d'envoi de cet appareil, si inscrite chez Apple
@@ -334,7 +339,16 @@ export async function afficherAlertes(zone, contexte) {
         ligneReglage({
           icone: '⏰', nom: 'Rappel de tâche', cle: 'rappel_tache_actif',
           detail: 'À l’heure choisie sur une tâche (le jour même, la veille…). Coupé\u00a0: les tâches importantes restent dans la veille au soir.',
-        })),
+        }),
+        // (seulement si le module Stock / Placards est actif)
+        stockActif
+          ? ligneReglage({
+            icone: '🥫', nom: 'Bientôt périmé', cle: 'perime_actif',
+            detail: reglages.resume_actif || !reglages.perime_actif
+              ? 'Une ligne dans le résumé du matin\u00a0: produits du stock qui périment dans 7\u00a0jours ou moins.'
+              : 'Une ligne dans le résumé du matin… qui est coupé\u00a0: allume-le pour la recevoir.',
+          })
+          : null),
       h('section', { class: 'carte al-carte al-reglages' },
         h('div', { class: 'al-reglage' },
           h('div', { class: 'al-reglage-tete' },
