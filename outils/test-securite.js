@@ -32,11 +32,15 @@ const TABLES = [
   'plafonds_budget',
   'notifications',
   'stocks',
+  'contacts',
+  'infos',
+  'documents',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
 const STOCKAGES = [
   'photos-recettes',
+  'documents',
 ];
 
 const zone = document.getElementById('resultats');
@@ -139,6 +143,8 @@ const FONCTIONS_SERVEUR = [
   // Réservée aux personnes connectées (boutons − / + du stock).
   { nom: 'stock_ajuster', libelle: 'refusée aux visiteurs',
     parametres: { p_id: '00000000-0000-0000-0000-000000000000', p_delta: 1 } },
+  // Réservée aux personnes connectées (espace utilisé, onglet Fichiers).
+  { nom: 'documents_espace_utilise', libelle: 'refusée aux visiteurs', parametres: {} },
 ];
 
 async function testerFonctionServeur({ nom, parametres, libelle = 'réservée au serveur' }) {
