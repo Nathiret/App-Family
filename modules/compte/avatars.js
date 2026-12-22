@@ -213,8 +213,8 @@ export async function afficherAvatars(zone, contexte) {
     supprimer.addEventListener('click', () => supprimerMembre(supprimer, annuler));
     zoneSuppr.append(
       h('p', { class: 'av-suppr-texte' }, courant.genre === 'enfant'
-        ? `Supprimer ${courant.prenom}${nbsp}? Cette personne disparaîtra de la famille, du tableau de bord et des événements où elle était indiquée. C’est définitif.`
-        : `Supprimer ${courant.prenom}${nbsp}? Cette personne n’aura plus accès à l’app de la famille. Ses tâches, événements et dépenses restent, mais plus à son nom. C’est définitif (pour la réinviter, il faudra passer par Supabase).`),
+        ? `Supprimer ${courant.prenom}${nbsp}? Cette personne disparaîtra de la famille, du tableau de bord et des événements où elle était indiquée. Ses souhaits et les idées de cadeaux pour elle seront supprimés aussi. C’est définitif.`
+        : `Supprimer ${courant.prenom}${nbsp}? Cette personne n’aura plus accès à l’app de la famille. Ses tâches, événements et dépenses restent, mais plus à son nom. Ses souhaits et les idées de cadeaux pour elle seront supprimés. C’est définitif (pour la réinviter, il faudra passer par Supabase).`),
       h('div', { class: 'av-suppr-boutons' }, annuler, supprimer));
   }
 

@@ -3,9 +3,9 @@
 // =============================================================
 //  Page radiale (même style que le tableau de bord, sur le fond
 //  des sections) qui regroupe les sections de la maison :
-//  Stock / Placards, Infos pratiques, Carnet de maison et Budget
-//  commun (actifs), puis Enfants et Listes / Idées (Cadeaux)
-//  (« Bientôt » tant que leur module n'existe pas).
+//  Stock / Placards, Infos pratiques, Carnet de maison, Listes /
+//  Idées (Cadeaux) et Budget commun (actifs), puis Enfants
+//  (« Bientôt » tant que son module n'existe pas).
 //  L'« id » d'une bulle est celui de son module (son dossier).
 //
 //  Réglages : la liste BULLES ci-dessous (x = centre de la bulle,
@@ -25,7 +25,7 @@ const BULLES = [
   { id: 'stocks',   nom: 'Stock / Placards', x: 195, y: 36,  icone: 'icones/modules/stock.svg', taille: 14 },
   { id: 'infos',    nom: 'Infos pratiques',  x: 58,  y: 166, icone: 'icones/modules/infos.svg', taille: 14 },
   { id: 'enfants',  nom: 'Enfants',          x: 332, y: 166, icone: 'icones/modules/enfants.svg' },
-  { id: 'listes',   nom: 'Listes / Idées',   x: 112, y: 354, icone: 'icones/modules/listes.svg', taille: 15 },
+  { id: 'cadeaux',  nom: 'Listes / Idées',   x: 112, y: 354, icone: 'icones/modules/listes.svg', taille: 15 },
   { id: 'carnet',   nom: 'Carnet de maison', x: 282, y: 354, icone: 'icones/modules/travaux.svg', taille: 14 },
   { id: 'budget',   nom: 'Budget commun',    x: 195, y: 500, icone: 'icones/modules/budget.svg', taille: 15 },
 ];
@@ -38,7 +38,7 @@ export default {
   ordre: 7,
 
   async afficher(zone, contexte) {
-    const { supabase } = contexte;
+    const { supabase, utilisateur } = contexte;
     const modules = contexte.modules || [];
 
     const tete = h('section', { class: 'rd-tete' },
@@ -93,6 +93,16 @@ export default {
           else ecrirePastille(plan.pastilles.carnet, 'Aucun entretien prévu');
         } catch (e) {
           console.error('Maison et Infos : pilule du carnet indisponible', e);
+        }
+      })(),
+      // Cadeaux : « 5 idées » (ce qui reste à acheter).
+      actif('cadeaux') && (async () => {
+        try {
+          const { resumeCadeaux } = await import('../cadeaux/module.js');
+          const n = await resumeCadeaux(supabase, utilisateur.id);
+          ecrirePastille(plan.pastilles.cadeaux, n ? `${n} idée${n > 1 ? 's' : ''}` : 'Aucune idée');
+        } catch (e) {
+          console.error('Maison et Infos : pilule des cadeaux indisponible', e);
         }
       })(),
     ]);

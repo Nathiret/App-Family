@@ -1,0 +1,174 @@
+/* =============================================================
+   STYLE DU MODULE « LISTES / IDÉES » (CADEAUX)
+   =============================================================
+   Les lignes, fiches, puces et formulaires reprennent les classes
+   « ip-… » d'Infos pratiques (modules/infos/style.css). Ici :
+   seulement ce qui est propre aux cadeaux.
+   ============================================================= */
+
+.cd-ecran [hidden] { display: none !important; }
+.ip-onglets.cd-onglets { grid-template-columns: 1fr 1fr; }
+
+/* ---------- Liste des idées ---------- */
+.cd-entete { margin: 0 0.4rem 0.5rem; }
+.cd-entete .ip-section-titre { margin: 0; }
+.cd-entete-ligne { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+.cd-hors { flex: none; font-size: 0.8rem; color: var(--greige-fonce); }
+.cd-total {
+  margin: 0.1rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--greige-fonce);
+  font-variant-numeric: tabular-nums;
+}
+.cd-aucune { margin: 0 0.4rem; }
+.cd-initiale { font-size: 1rem; font-weight: 600; color: var(--accent); }
+.cd-statut {
+  flex: none;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--pilule-verte-bord);
+  background: var(--pilule-verte-fond);
+  color: var(--pilule-verte-texte);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cd-statut.offert { border-color: var(--bord-champ); background: var(--fond); color: var(--greige-fonce); }
+.cd-ligne .ip-fleche { width: 20px; }
+.cd-ligne .ip-details:empty { display: none; }
+.cd-recu .ip-nom { color: var(--greige-fonce); }
+.glisse-action.cd-action-statut { background: var(--succes); }
+
+/* « Charlotte · toucher pour voir » */
+.cd-surprises {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 56px;
+  margin: 0 0 1.1rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--rayon-liste);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cd-surprises:active { background: var(--accent-doux); }
+.cd-surprises-nom { font-weight: 500; line-height: 1.3; }
+
+/* « › OFFERTS 4 » */
+.cd-depliable {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.2rem;
+  border: 0;
+  background: transparent;
+  color: var(--fleche);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cd-depliable .ip-section-titre { margin: 0; }
+.cd-depliable-fleche {
+  width: 20px;
+  text-align: center;
+  font-size: 1.3rem;
+  line-height: 1;
+  transition: transform 0.18s;
+}
+.cd-depliable[aria-expanded="true"] .cd-depliable-fleche { transform: rotate(90deg); }
+
+.cd-lien,
+.cd-lien-personnes {
+  display: block;
+  padding: 0.6rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cd-lien-personnes { text-align: center; }
+
+/* ---------- Souhaits : puces des listes + bouton « + » ---------- */
+.cd-barre-listes { display: flex; align-items: center; gap: 0.5rem; }
+.cd-barre-listes .cd-listes {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 -1rem;
+  padding: 0 0.4rem 0 1rem;
+}
+.cd-invisible { visibility: hidden; }
+
+/* ---------- Fiches ---------- */
+.cd-pilules { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.cd-statuts { margin-bottom: 0.9rem; }
+.cd-statuts .ip-segment:disabled { cursor: default; }
+.cd-avis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.7rem 0.8rem 0.7rem 1rem;
+  font-size: 0.95rem;
+}
+.cd-visibilite .ip-ligne-interrupteur { margin-top: 0; }
+.cd-visibilite .ip-phrase { margin-top: 0.2rem; }
+.cd-reserve { margin: 0 0 0.6rem; font-weight: 600; }
+.cd-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.cd-deux .bouton { min-height: 46px; padding: 0.4rem 0.6rem; border-radius: 14px; text-decoration: none; white-space: nowrap; }
+.cd-reserver { margin: 0 0 0.6rem; }
+.cd-recu-bouton { margin: 0 0 0.4rem; }
+
+/* ---------- Formulaires ---------- */
+.cd-prix { max-width: 50%; }
+.ip-champs .cd-prix label { margin-top: 0; }
+.cd-puce-ajout { border-style: dashed; color: var(--accent); }
+.cd-fixe { margin: 0; font-weight: 500; }
+.cd-ajout-personne { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.55rem; }
+.cd-ajout-personne input { flex: 1; min-width: 0; }
+.cd-pour-moi { margin-top: 0.8rem; }
+.cd-pour-moi p { margin: 0; font-size: 0.95rem; }
+.cd-pour-moi .bouton { min-height: 48px; margin-top: 0.6rem; }
+.cd-bouton-nom { flex: none; min-height: 44px; padding: 0 1rem; border-radius: var(--rayon-champ); }
+
+/* ---------- Panneau « Réserver » (monte du bas) ---------- */
+.cd-voile {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(59, 55, 49, 0.35);
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+.cd-voile.ouvert { opacity: 1; }
+.cd-panneau {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  max-width: 560px;
+  max-height: 88vh;
+  margin: 0 auto;
+  padding: 0 1rem calc(1rem + var(--bas));
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -4px 24px rgba(59, 55, 49, 0.15);
+  transform: translateY(105%);
+  transition: transform 0.24s ease;
+}
+.cd-panneau.ouvert { transform: translateY(0); }
+.cd-panneau.glisse { transition: none; }
+.cd-panneau-haut { padding: 0.5rem 0 0.2rem; touch-action: none; cursor: grab; }
+.cd-panneau-poignee { width: 40px; height: 5px; margin: 0 auto 0.6rem; border-radius: 3px; background: var(--greige); }
+.cd-panneau-titre { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }

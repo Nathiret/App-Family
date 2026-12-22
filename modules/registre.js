@@ -24,6 +24,7 @@ export const MODULES_ACTIFS = [
   'stocks',
   'infos',
   'carnet',
+  'cadeaux',
   'budget',
   'compte',
   'notifications',   // adresse des alertes touchées (pas dans le menu, voir la cloche 🔔)
@@ -43,5 +44,6 @@ export const GROUPES = {
   stocks: 'maison',
   infos: 'maison',
   carnet: 'maison',
+  cadeaux: 'maison',
   budget: 'maison',
 };
