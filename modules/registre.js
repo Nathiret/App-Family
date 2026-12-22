@@ -23,6 +23,7 @@ export const MODULES_ACTIFS = [
   'maison',
   'stocks',
   'infos',
+  'enfants',
   'carnet',
   'cadeaux',
   'budget',
@@ -43,6 +44,7 @@ export const MODULES_ACTIFS = [
 export const GROUPES = {
   stocks: 'maison',
   infos: 'maison',
+  enfants: 'maison',
   carnet: 'maison',
   cadeaux: 'maison',
   budget: 'maison',

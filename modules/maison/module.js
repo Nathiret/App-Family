@@ -3,9 +3,9 @@
 // =============================================================
 //  Page radiale (même style que le tableau de bord, sur le fond
 //  des sections) qui regroupe les sections de la maison :
-//  Stock / Placards, Infos pratiques, Carnet de maison, Listes /
-//  Idées (Cadeaux) et Budget commun (actifs), puis Enfants
-//  (« Bientôt » tant que son module n'existe pas).
+//  Stock / Placards, Infos pratiques, Enfants, Carnet de maison,
+//  Listes / Idées (Cadeaux) et Budget commun. Une bulle dont le
+//  module est désactivé reste grisée (« Bientôt »).
 //  L'« id » d'une bulle est celui de son module (son dossier).
 //
 //  Réglages : la liste BULLES ci-dessous (x = centre de la bulle,
@@ -93,6 +93,16 @@ export default {
           else ecrirePastille(plan.pastilles.carnet, 'Aucun entretien prévu');
         } catch (e) {
           console.error('Maison et Infos : pilule du carnet indisponible', e);
+        }
+      })(),
+      // Enfants : « J-65 » avant la naissance (orange à J-21), puis l'âge du plus jeune.
+      actif('enfants') && (async () => {
+        try {
+          const { resumeEnfants } = await import('../enfants/commun.js');
+          const r = await resumeEnfants(supabase);
+          ecrirePastille(plan.pastilles.enfants, r ? r.texte : 'À compléter', { ton: r && r.orange ? 'po' : '' });
+        } catch (e) {
+          console.error('Maison et Infos : pilule des enfants indisponible', e);
         }
       })(),
       // Cadeaux : « 5 idées » (ce qui reste à acheter).

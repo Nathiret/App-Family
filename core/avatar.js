@@ -2,7 +2,7 @@
 //  AVATARS (petits visages dessinés)
 // =============================================================
 //  avatar(personne, taille, rang) fabrique le petit rond d'une
-//  personne : { prenom, avatar?, naissance?, genre? }.
+//  personne : { prenom, avatar?, naissance?, a_naitre?, genre? }.
 //  Le dessin vient du champ « avatar » (colonne de la base, réglée
 //  dans Mon compte › Avatars). Sans avatar réglé, un visage simple
 //  est dessiné d'après l'âge (adulte / enfant selon la personne).
@@ -109,6 +109,7 @@ const ageValide = (a) => (idsAges.includes(a) ? a : null);
 export function ageEffectif(personne) {
   const brut = personne && personne.avatar;
   return ageValide(brut && brut.age)
+    || (personne && personne.a_naitre ? 'bebe' : null)
     || ageDepuisNaissance(personne && personne.naissance)
     || (personne && personne.genre === 'enfant' ? 'enfant' : 'adulte');
 }
@@ -346,6 +347,8 @@ export function avatar(personne, taille = 34, rang = 0) {
  * Lit les adultes (membres) et les enfants du foyer avec leur avatar.
  * Si la colonne « avatar » n'existe pas encore (script 08-avatars.sql pas
  * lancé), les personnes sont lues sans avatar : rien ne plante.
+ * « a_naitre » est vrai tant que la naissance n'est pas confirmée (module
+ * Enfants, « Elle est née ! ») : une date prévue dépassée ne suffit pas.
  * Chaque personne reçoit son « rang » (moi d'abord, puis l'autre adulte,
  * puis les enfants).
  */
@@ -354,7 +357,8 @@ export async function chargerFamille(supabase, moi) {
   const avatarMembres = !m.error;
   if (m.error) m = await supabase.from('membres').select('id, user_id, prenom_affiche');
   if (m.error) throw m.error;
-  let e = await supabase.from('enfants').select('id, prenom, naissance, ordre, avatar');
+  let e = await supabase.from('enfants').select('id, prenom, naissance, a_naitre, ordre, avatar');
+  if (e.error) e = await supabase.from('enfants').select('id, prenom, naissance, ordre, avatar');   // script 16 pas lancé
   const avatarEnfants = !e.error;
   if (e.error) e = await supabase.from('enfants').select('id, prenom, naissance, ordre');
 
@@ -366,7 +370,7 @@ export async function chargerFamille(supabase, moi) {
   const enfants = e.error ? [] : [...e.data]
     .sort((a, b) => (a.ordre - b.ordre) || a.prenom.localeCompare(b.prenom, 'fr'))
     .map((x) => ({
-      genre: 'enfant', id: x.id, prenom: x.prenom, naissance: x.naissance, avatar: x.avatar || null, ordre: x.ordre, moi: false,
+      genre: 'enfant', id: x.id, prenom: x.prenom, naissance: x.naissance, a_naitre: x.a_naitre, avatar: x.avatar || null, ordre: x.ordre, moi: false,
     }));
   const tous = [...adultes, ...enfants];
   tous.forEach((p, i) => { p.rang = i; });

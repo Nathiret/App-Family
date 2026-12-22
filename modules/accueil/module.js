@@ -147,7 +147,9 @@ async function pastilleCalendrier(supabase, moi, aujourdhui) {
 // (avec leur avatar, réglé dans Mon compte › Avatars).
 async function chargerPersonnes(supabase, moi, aujourdhui) {
   const { adultes, enfants } = await chargerFamille(supabase, moi);
-  const nes = enfants.filter((x) => !x.naissance || x.naissance <= aujourdhui);   // pas encore né = pas encore affiché
+  // Pas encore né = pas encore affiché. C'est « Elle est née ! » (module Enfants)
+  // qui compte, pas la date prévue (la date sert seulement si « a_naitre » manque).
+  const nes = enfants.filter((x) => (typeof x.a_naitre === 'boolean' ? !x.a_naitre : !x.naissance || x.naissance <= aujourdhui));
   return [...adultes, ...nes].slice(0, AVATARS_MAX);
 }
 

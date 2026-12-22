@@ -1,0 +1,133 @@
+/* =============================================================
+   STYLE DU MODULE « ENFANTS »
+   =============================================================
+   Les fiches et formulaires reprennent les classes « ip-… »
+   d'Infos pratiques (modules/infos/style.css). Ici : seulement ce
+   qui est propre aux enfants.
+   ============================================================= */
+
+.en-ecran [hidden] { display: none !important; }
+
+/* ---------- Avatar (estompé avant la naissance) ---------- */
+.en-portrait { flex: none; display: inline-flex; border-radius: 50%; }
+.en-portrait.en-a-naitre { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--anneau-doux); }
+.en-portrait.en-a-naitre > * { opacity: 0.5; }
+
+/* ---------- Une carte par enfant ---------- */
+.en-cartes { display: grid; gap: 0.75rem; }
+.en-carte {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.95rem 0.6rem 0.95rem 1rem;
+  border-radius: var(--rayon-liste);
+  color: inherit;
+  text-decoration: none;
+}
+.en-carte:active { background: var(--accent-doux); }
+.en-carte-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.en-carte-nom { font-size: 1.2rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.en-age { font-weight: 500; }
+.en-carte-detail { margin-top: 0.15rem; font-size: 0.85rem; line-height: 1.35; color: var(--greige-fonce); }
+.en-pilule {
+  margin: 0.2rem 0 0.1rem;
+  padding: 0.08rem 0.65rem;
+  border: 1px solid var(--pilule-verte-bord);
+  border-radius: 999px;
+  background: var(--pilule-verte-fond);
+  color: var(--pilule-verte-texte);
+  font-size: 0.92rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.en-pilule.orange {
+  border-color: var(--pilule-orange-bord);
+  background: var(--pilule-orange-fond);
+  color: var(--pilule-orange-texte);
+}
+.en-lien-avatars {
+  display: block;
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.4rem;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ---------- Compte à rebours ---------- */
+.en-compte { padding: 1.2rem 1rem 1.15rem; text-align: center; }
+.en-compte-grand {
+  font-size: 3.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.en-compte-grand.orange { color: var(--pilule-orange-texte); }
+.en-compte-long { margin-top: 0.25rem; font-weight: 500; }
+.en-compte-date { margin-top: 0.15rem; font-size: 0.9rem; color: var(--greige-fonce); }
+
+/* ---------- « Elle est née ! » ---------- */
+.en-naissance { margin-bottom: 1.3rem; }
+.en-naissance .bouton { margin: 0; white-space: nowrap; }
+.en-naissance .bouton.en-bouton-discret {
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+.en-confirmer { margin: 0; }
+.en-confirmer h3 { margin-bottom: 0.7rem; }
+.en-confirmer-note { margin: 0.6rem 0 0.8rem; }
+.en-deux { display: grid; grid-template-columns: 1fr 2fr; gap: 0.5rem; }
+.en-deux .bouton { min-height: 48px; padding-inline: 0.6rem; }
+
+/* Champs date et liste, à la même hauteur que les autres (42 px).
+   appearance: none = l'iPhone ne laisse plus la date déborder. */
+.en-ecran .ip-champs input[type="date"],
+.en-champs select {
+  display: block;
+  height: 42px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 0.7rem;
+  text-align: left;
+}
+.en-ecran .ip-champs input[type="date"] { -webkit-appearance: none; appearance: none; line-height: 40px; }
+.en-ecran .ip-champs input::-webkit-date-and-time-value { text-align: left; }
+.en-lien-contact {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.3rem 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ---------- Médecin ---------- */
+.en-medecin { padding: 0; overflow: hidden; }
+.en-medecin-ligne,
+.en-medecin-vide {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 60px;
+  padding: 0.4rem 0.5rem 0.4rem 0.85rem;
+  color: inherit;
+  text-decoration: none;
+}
+a.en-medecin-ligne:active,
+.en-medecin-vide:active { background: var(--accent-doux); }
+.en-medecin-choisir { flex: 1; font-weight: 500; color: var(--accent); }
+.en-medecin-boutons {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  padding: 0.15rem 0.85rem 0.85rem;
+}
+.en-medecin-boutons .bouton { min-height: 46px; border-radius: 14px; text-decoration: none; white-space: nowrap; }

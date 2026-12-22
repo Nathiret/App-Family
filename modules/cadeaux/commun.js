@@ -70,7 +70,7 @@ export async function charger(contexte) {
   const { supabase, utilisateur } = contexte;
   const [m, e, p, s, c] = await Promise.all([
     supabase.from('membres').select('user_id, prenom_affiche, avatar'),
-    supabase.from('enfants').select('id, prenom, naissance, ordre, avatar'),
+    supabase.from('enfants').select('id, prenom, naissance, a_naitre, ordre, avatar'),
     supabase.from('personnes_cadeaux').select('id, nom'),
     supabase.from('souhaits').select(COLONNES_SOUHAIT).order('cree_le', { ascending: false }),
     supabase.from('cadeaux').select(COLONNES_IDEE).order('cree_le', { ascending: false }),
@@ -82,7 +82,7 @@ export async function charger(contexte) {
     genre: 'adulte', colonne: 'membre_id', id: x.user_id, nom: x.prenom_affiche || 'Sans prénom', avatar: x.avatar, moi: x.user_id === moi,
   }));
   const enfants = [...e.data].sort((a, b) => (a.ordre - b.ordre) || a.prenom.localeCompare(b.prenom, 'fr')).map((x) => ({
-    genre: 'enfant', colonne: 'enfant_id', id: x.id, nom: x.prenom, avatar: x.avatar, naissance: x.naissance, moi: false,
+    genre: 'enfant', colonne: 'enfant_id', id: x.id, nom: x.prenom, avatar: x.avatar, naissance: x.naissance, a_naitre: x.a_naitre, moi: false,
   }));
   const libres = [...p.data].sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' })).map((x) => ({
     genre: 'libre', colonne: 'personne_id', id: x.id, nom: x.nom, moi: false,
@@ -172,7 +172,7 @@ export function anneeProposee(id, personne) {
 export function occasionProposee(personne) {
   if (!personne) return 'noel';
   const auj = aujourdhui();
-  if (personne.naissance && personne.naissance > auj) return 'naissance';
+  if (personne.a_naitre || (personne.naissance && personne.naissance > auj)) return 'naissance';   // pas encore né(e)
   const possibles = ['noel'];
   if (personne.genre === 'enfant') possibles.push('saint-nicolas');
   if (personne.naissance) possibles.push('anniversaire');
