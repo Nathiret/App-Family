@@ -40,6 +40,9 @@ const TABLES = [
   'personnes_cadeaux',
   'souhaits',
   'cadeaux',
+  'vaccins',
+  'mesures',
+  'checklist_naissance',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
