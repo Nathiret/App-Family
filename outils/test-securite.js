@@ -37,6 +37,9 @@ const TABLES = [
   'documents',
   'equipements',
   'interventions',
+  'personnes_cadeaux',
+  'souhaits',
+  'cadeaux',
 ];
 
 // Espaces de stockage de fichiers (photos…) : doivent être privés.
