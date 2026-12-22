@@ -934,3 +934,14 @@ a.ip-detail-lien:active { opacity: 0.6; }
 }
 .ip-page-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
 .ip-pages-resume { margin-bottom: 0; }
+
+/* Fichier relié à un équipement du Carnet de maison : « 🔧 Chaudière » */
+.ip-relie { color: var(--accent); }
+.ip-formulaire > .ip-note-relie { margin: -0.2rem 0.2rem 0.7rem; }
+.ip-fiche-haut .ip-retour {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ip-fiche-haut .ip-modifier { flex: none; }

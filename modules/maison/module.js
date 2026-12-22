@@ -3,9 +3,9 @@
 // =============================================================
 //  Page radiale (même style que le tableau de bord, sur le fond
 //  des sections) qui regroupe les sections de la maison :
-//  Budget commun et Stock / Placards (actifs), puis Infos
-//  pratiques, Enfants, Listes / Idées (Cadeaux) et Carnet de
-//  maison (« Bientôt » tant que leur module n'existe pas).
+//  Stock / Placards, Infos pratiques, Carnet de maison et Budget
+//  commun (actifs), puis Enfants et Listes / Idées (Cadeaux)
+//  (« Bientôt » tant que leur module n'existe pas).
 //  L'« id » d'une bulle est celui de son module (son dossier).
 //
 //  Réglages : la liste BULLES ci-dessous (x = centre de la bulle,
@@ -26,7 +26,7 @@ const BULLES = [
   { id: 'infos',    nom: 'Infos pratiques',  x: 58,  y: 166, icone: 'icones/modules/infos.svg', taille: 14 },
   { id: 'enfants',  nom: 'Enfants',          x: 332, y: 166, icone: 'icones/modules/enfants.svg' },
   { id: 'listes',   nom: 'Listes / Idées',   x: 112, y: 354, icone: 'icones/modules/listes.svg', taille: 15 },
-  { id: 'travaux',  nom: 'Carnet de maison', x: 282, y: 354, icone: 'icones/modules/travaux.svg', taille: 14 },
+  { id: 'carnet',   nom: 'Carnet de maison', x: 282, y: 354, icone: 'icones/modules/travaux.svg', taille: 14 },
   { id: 'budget',   nom: 'Budget commun',    x: 195, y: 500, icone: 'icones/modules/budget.svg', taille: 15 },
 ];
 

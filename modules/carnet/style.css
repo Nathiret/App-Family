@@ -1,0 +1,133 @@
+/* =============================================================
+   STYLE DU MODULE « CARNET DE MAISON »
+   =============================================================
+   Les lignes, fiches, puces et formulaires reprennent les classes
+   « ip-… » d'Infos pratiques (modules/infos/style.css). Ici :
+   seulement ce qui est propre au Carnet de maison.
+   ============================================================= */
+
+/* ---------- Liste ---------- */
+.carnet-bientot { color: var(--pilule-orange-texte); font-weight: 600; }
+.carnet-ancien .ip-rond { filter: grayscale(1); opacity: 0.7; }
+.carnet-ancien .ip-nom { color: var(--greige-fonce); }
+.carnet-anciens {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.2rem;
+  border: 0;
+  background: transparent;
+  color: var(--fleche);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.carnet-anciens:disabled { cursor: default; }
+.carnet-anciens .ip-section-titre { margin: 0; }
+.carnet-anciens-fleche {
+  width: 20px;
+  text-align: center;
+  font-size: 1.3rem;
+  line-height: 1;
+  transition: transform 0.18s;
+}
+.carnet-anciens[aria-expanded="true"] .carnet-anciens-fleche { transform: rotate(90deg); }
+
+/* ---------- Fiche ---------- */
+.carnet-pilules { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.carnet-retire {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.7rem 0.8rem 0.7rem 1rem;
+  font-size: 0.95rem;
+}
+.carnet-garantie {
+  flex: none;
+  max-width: 55%;
+  margin-right: 0.45rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--pilule-verte-bord);
+  background: var(--pilule-verte-fond);
+  color: var(--pilule-verte-texte);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+}
+.carnet-garantie.bientot {
+  border-color: var(--pilule-orange-bord);
+  background: var(--pilule-orange-fond);
+  color: var(--pilule-orange-texte);
+}
+.carnet-garantie.finie {
+  border-color: var(--bord-champ);
+  background: var(--fond);
+  color: var(--greige-fonce);
+  font-weight: 500;
+}
+.carnet-sans-detail { margin: 0.4rem 0 1.1rem; }
+.carnet-fichiers { margin-top: 1.1rem; }
+.carnet-aucun-fichier { margin: 0 0.4rem 0.2rem; }
+.carnet-ajouter { min-height: 46px; margin-top: 0.6rem; border-radius: 14px; color: var(--accent); }
+.carnet-choix {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.carnet-choix .bouton { min-height: 48px; border-radius: 14px; white-space: nowrap; }
+@media (min-width: 560px) { .carnet-choix { grid-template-columns: 1fr 1fr; } }
+.carnet-fin { margin-top: 1.4rem; }
+.carnet-fin .bouton { min-height: 46px; margin: 0 0 0.4rem; border-radius: 14px; }
+
+/* ---------- Choisir dans Infos pratiques ---------- */
+.ip-formulaire input.carnet-recherche {
+  height: 44px;
+  padding: 0 0.85rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.carnet-coche {
+  flex: none;
+  position: relative;
+  width: 26px;
+  height: 26px;
+  margin-right: 0.5rem;
+  border: 2px solid var(--greige-moyen);
+  border-radius: 50%;
+}
+[aria-checked="true"] > .carnet-coche { border-color: var(--accent); background: var(--accent); }
+[aria-checked="true"] > .carnet-coche::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 3px;
+  width: 6px;
+  height: 11px;
+  border: solid #fff;
+  border-width: 0 2.4px 2.4px 0;
+  transform: rotate(45deg);
+}
+
+/* ---------- Formulaire ---------- */
+.carnet-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.carnet-deux > div { min-width: 0; }
+.ip-champs .carnet-deux label { margin-top: 0; }
+.carnet-pieces { margin: 0.5rem -0.9rem 0; padding: 0 0.9rem 2px; scroll-padding: 0 0.9rem; }
+.ip-dates.carnet-garanties { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr); }
+.carnet-erreur { color: var(--erreur); }
+.carnet-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border-radius: 14px;
+  background: var(--fond);
+  overflow: hidden;
+}
+.carnet-photo-image { display: block; max-width: 100%; max-height: 240px; width: auto; height: auto; }
+.carnet-photo-boutons { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.65rem; }

@@ -20,7 +20,10 @@
 //
 //  Base de données : table « documents » + stockage privé
 //  « documents » (script supabase/13-infos-pratiques.sql).
-//  Ouvert par module.js (adresses #/infos/fichiers…).
+//  Ouvert par module.js (adresses #/infos/fichiers…), et par le
+//  Carnet de maison pour les fichiers d'un équipement (adresses
+//  #/carnet/<équipement>/fichiers/…, fonction afficherFichierRelie).
+//  Un fichier relié à un équipement porte l'étiquette « 🔧 … ».
 // =============================================================
 
 import { h, vider } from '../../core/ui.js';
@@ -72,14 +75,15 @@ const DUREE_LIEN = 5 * 60;
 const RENOUVELER_APRES = 4 * 60 * 1000;   // millisecondes
 
 const STOCKAGE = 'documents';
-const COLONNES = 'id, titre, categorie, chemin, vignette, type, taille, date_document, notes, cree_le';
+const COLONNES = 'id, titre, categorie, chemin, vignette, type, taille, date_document, notes, cree_le, '
+  + 'equipement_id, intervention_id, equipement:equipement_id ( id, nom )';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 
 // -------------------------------------------------------------
 //  Petits outils
 // -------------------------------------------------------------
-const categorie = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+export const categorie = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
 const nbsp = '\u00a0';
 
 /** Poids lisible : « 340 Ko », « 1,2 Mo », « 0,95 Go ». */
@@ -95,17 +99,17 @@ export function poids(octets) {
 }
 
 /** « 2026-03-12 » → « 12 mars 2026 » (sans passer par l'heure). */
-function dateLongue(texte) {
+export function dateLongue(texte) {
   if (!texte) return '';
   const [a, m, j] = String(texte).slice(0, 10).split('-').map(Number);
   return `${j === 1 ? '1er' : j}${nbsp}${MOIS[m - 1]} ${a}`;
 }
 /** « 2026-03-12 » → « 12/03/26 » (pour une petite puce). */
-function dateCourte(texte) {
+export function dateCourte(texte) {
   const [a, m, j] = String(texte).slice(0, 10).split('-');
   return `${j}/${m}/${a.slice(2)}`;
 }
-function aujourdhui() {
+export function aujourdhui() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -116,15 +120,16 @@ function dateAjout(horodatage) {
   return d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-const genreTexte = (d) => (d.type === 'pdf' ? 'PDF' : 'Photo');
+export const genreTexte = (d) => (d.type === 'pdf' ? 'PDF' : 'Photo');
 
-function texteRecherche(d) {
-  return [d.titre, d.notes, categorie(d.categorie).nom, genreTexte(d), dateLongue(d.date_document)].join(' ');
+export function texteRecherche(d) {
+  return [d.titre, d.notes, categorie(d.categorie).nom, genreTexte(d), dateLongue(d.date_document),
+    d.equipement ? d.equipement.nom : ''].join(' ');
 }
 
 /** Tri dans une section : date du document la plus récente d'abord,
  *  les documents sans date à la fin, puis les derniers ajoutés. */
-function trier(a, b) {
+export function trier(a, b) {
   if (a.date_document && b.date_document && a.date_document !== b.date_document) {
     return a.date_document < b.date_document ? 1 : -1;
   }
@@ -150,7 +155,7 @@ const lienValable = (chemin) => {
   return l && Date.now() - l.cree < RENOUVELER_APRES ? l.url : null;
 };
 
-async function demanderLiens(supabase, chemins) {
+export async function demanderLiens(supabase, chemins) {
   const manquants = [...new Set(chemins.filter(Boolean))].filter((c) => !lienValable(c));
   if (manquants.length) {
     const { data, error } = await supabase.storage.from(STOCKAGE).createSignedUrls(manquants, DUREE_LIEN);
@@ -218,14 +223,14 @@ async function lirePdf(fichier) {
   return { fichier, taille: fichier.size, nom: fichier.name || '' };
 }
 
-/** Réduit une photo : une « page » (2000 px) + une vignette. */
-async function preparerPhoto(fichier) {
-  if (!estImage(fichier)) throw new Error('Seuls les PDF et les photos sont acceptés.');
+/** Réduit une photo : une « page » (2000 px, ou la taille demandée) + une vignette. */
+export async function preparerPhoto(fichier, { cote = PHOTO_TAILLE, qualite = PHOTO_QUALITE, refus = 'Seuls les PDF et les photos sont acceptés.' } = {}) {
+  if (!estImage(fichier)) throw new Error(refus);
   const img = await lireImage(fichier);
   const grand = Math.max(img.naturalWidth, img.naturalHeight);
   const petit = Math.min(img.naturalWidth, img.naturalHeight);
-  const echelle = Math.min(1, PHOTO_TAILLE / grand);
-  const photo = await versJpeg(img, echelle, PHOTO_QUALITE);
+  const echelle = Math.min(1, cote / grand);
+  const photo = await versJpeg(img, echelle, qualite);
   const vignette = await versJpeg(img, Math.min(1, VIGNETTE_TAILLE / petit), 0.8);
   if (photo.size > TAILLE_MAX) throw new Error('Cette photo reste trop lourde, même réduite.');
   return {
@@ -293,6 +298,18 @@ export async function construirePdf(pages) {
   return new Blob(morceaux, { type: 'application/pdf' });
 }
 
+/** Vérifie qu'il reste de la place pour « ajout » octets. Renvoie un message si c'est plein, sinon null. */
+export async function manqueDePlace(supabase, ajout) {
+  try {
+    const espace = await lireEspace(supabase);
+    if (espace.total + ajout <= ESPACE_MAX) return null;
+    return `Plus assez de place : ${poids(espace.total)} utilisés sur 1${nbsp}Go. Supprime d’anciens documents pour en ajouter.`;
+  } catch (e) {
+    console.warn('Fichiers : espace utilisé indisponible', e);   // on tente quand même
+    return null;
+  }
+}
+
 async function lireEspace(supabase) {
   const { data, error } = await supabase.rpc('documents_espace_utilise');
   if (error) throw error;
@@ -315,10 +332,23 @@ const etat = {
 };
 let nettoyagePrecedent = null;
 
-async function chargerDocuments(supabase) {
-  const { data, error } = await supabase.from('documents').select(COLONNES);
+/** Lit tous les documents (utilisé aussi par le Carnet de maison). */
+export async function lireDocuments(supabase, idEquipement = null) {
+  let requete = supabase.from('documents').select(COLONNES);
+  if (idEquipement) requete = requete.eq('equipement_id', idEquipement);
+  const { data, error } = await requete;
   if (error) throw error;
-  etat.documents = data;
+  return data;
+}
+/** À appeler quand un lien ou un nom d'équipement a changé ailleurs : la liste sera relue. */
+export function oublierDocuments() {
+  etat.documents = [];
+  etat.charge = false;
+  etat.espace = null;
+}
+
+async function chargerDocuments(supabase) {
+  etat.documents = await lireDocuments(supabase);
   etat.charge = true;
 }
 function memoriser(ligne) {
@@ -328,13 +358,33 @@ function memoriser(ligne) {
 }
 
 
+// D'où l'on vient : adresse des écrans d'un fichier et texte du
+// bouton retour « ‹ … ». Depuis le Carnet de maison, un nouveau
+// fichier est relié tout de suite à l'équipement.
+const LIEU_INFOS = { base: 'infos/fichiers', retour: 'infos/fichiers', texteRetour: 'Fichiers', equipement: null };
+
 export async function afficherFichiers(zone, contexte, premier, second) {
-  if (nettoyagePrecedent) nettoyagePrecedent();
+  if (!premier) {
+    if (nettoyagePrecedent) nettoyagePrecedent();
+    noterOnglet('fichiers');
+    return afficherListe(zone, contexte);
+  }
   noterOnglet('fichiers');
-  if (premier === 'nouveau') return afficherFormulaire(zone, contexte, null);
-  if (premier && second === 'modifier') return afficherFormulaire(zone, contexte, premier);
-  if (premier) return afficherFiche(zone, contexte, premier);
-  return afficherListe(zone, contexte);
+  return afficherUnFichier(zone, contexte, LIEU_INFOS, premier, second);
+}
+
+/** Mêmes écrans, ouverts depuis la fiche d'un équipement { id, nom, categorieFichier }. */
+export function afficherFichierRelie(zone, contexte, equipement, premier, second) {
+  return afficherUnFichier(zone, contexte, {
+    base: `carnet/${equipement.id}/fichiers`, retour: `carnet/${equipement.id}`, texteRetour: equipement.nom, equipement,
+  }, premier, second);
+}
+
+async function afficherUnFichier(zone, contexte, lieu, premier, second) {
+  if (nettoyagePrecedent) nettoyagePrecedent();
+  if (premier === 'nouveau') return afficherFormulaire(zone, contexte, null, lieu);
+  if (second === 'modifier') return afficherFormulaire(zone, contexte, premier, lieu);
+  return afficherFiche(zone, contexte, premier, lieu);
 }
 
 
@@ -456,6 +506,8 @@ async function afficherListe(zone, contexte) {
       poids(d.taille),
       d.notes ? '📝' : null,
     ]);
+    // Étiquette « 🔧 Chaudière » : le fichier est relié à un équipement.
+    const etiquette = d.equipement ? h('span', { class: 'ip-details ip-relie' }, `🔧 ${d.equipement.nom}`) : null;
     const rond = h('span', { class: `ip-rond ip-vignette${d.type === 'pdf' ? ' ip-vignette-pdf' : ''}`, 'aria-hidden': 'true' },
       d.type === 'pdf' ? h('span', { class: 'ip-vignette-genre' }, 'PDF') : cat.icone);
     if (d.vignette) aRemplir.push({ chemin: d.vignette, rond });
@@ -466,7 +518,8 @@ async function afficherListe(zone, contexte) {
         rond,
         h('span', { class: 'ip-texte' },
           h('span', { class: 'ip-nom' }, d.titre),
-          h('span', { class: 'ip-details' }, details)),
+          h('span', { class: 'ip-details' }, details),
+          etiquette),
         h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›'),
       ],
       actions: [
@@ -588,16 +641,16 @@ async function lireDocument(supabase, id) {
   return d;
 }
 
-function introuvable(zone) {
+function introuvable(zone, lieu) {
   zone.append(h('div', { class: 'carte' },
     h('p', {}, 'Ce document n’existe plus (il a peut-être été supprimé sur l’autre téléphone).'),
-    h('a', { class: 'bouton large', href: '#/infos/fichiers' }, '‹ Retour aux fichiers')));
+    h('a', { class: 'bouton large', href: `#/${lieu.retour}` }, lieu.equipement ? '‹ Retour à l’équipement' : '‹ Retour aux fichiers')));
 }
 
-async function afficherFiche(zone, contexte, id) {
+async function afficherFiche(zone, contexte, id, lieu) {
   const { supabase } = contexte;
   const d = await lireDocument(supabase, id);
-  if (!d) return introuvable(zone);
+  if (!d) return introuvable(zone, lieu);
   const cat = categorie(d.categorie);
   const photo = d.type === 'image';
 
@@ -674,6 +727,15 @@ async function afficherFiche(zone, contexte, id) {
         h('span', { class: 'ip-detail-nom' }, 'Fichier'),
         h('span', { class: 'ip-detail-valeur' }, `${genreTexte(d)} · ${poids(d.taille)} · ajouté le ${dateAjout(d.cree_le)}`))),
   ];
+  // Fichier relié à un équipement (l'étiquette ouvre sa fiche).
+  if (d.equipement && !lieu.equipement) {
+    const ouvrable = (contexte.modules || []).some((m) => m.id === 'carnet');
+    lignes.push(h('div', { class: 'ip-detail-ligne' },
+      h(ouvrable ? 'a' : 'div', { class: 'ip-detail-lien', href: ouvrable ? `#/carnet/${d.equipement.id}` : null },
+        h('span', { class: 'ip-detail-nom' }, 'Carnet de maison'),
+        h('span', { class: `ip-detail-valeur${ouvrable ? ' ip-detail-tel' : ''}` }, `🔧 ${d.equipement.nom}`)),
+      ouvrable ? h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›') : null));
+  }
   if (d.notes) {
     lignes.push(h('div', { class: 'ip-detail-bloc' },
       h('span', { class: 'ip-detail-nom' }, '📝 Notes'),
@@ -681,7 +743,7 @@ async function afficherFiche(zone, contexte, id) {
   }
 
   zone.append(h('div', {},
-    enteteFiche('Fichiers', 'infos/fichiers', `infos/fichiers/${d.id}/modifier`),
+    enteteFiche(lieu.texteRetour, lieu.retour, `${lieu.base}/${d.id}/modifier`),
     h('div', { class: 'ip-fiche-entete' },
       h('span', { class: 'ip-grand-rond', 'aria-hidden': 'true' }, cat.icone),
       h('div', { class: 'ip-fiche-titres' },
@@ -718,16 +780,16 @@ async function afficherFiche(zone, contexte, id) {
 // =============================================================
 //  ÉCRAN 3 — AJOUTER / MODIFIER UN DOCUMENT
 // =============================================================
-async function afficherFormulaire(zone, contexte, id) {
+async function afficherFormulaire(zone, contexte, id, lieu) {
   const { supabase, message, membre } = contexte;
 
   let existant = null;
   if (id) {
     existant = await lireDocument(supabase, id);
-    if (!existant) return introuvable(zone);
+    if (!existant) return introuvable(zone, lieu);
   }
   const depart = existant || {
-    titre: '', categorie: etat.filtre !== 'tout' ? etat.filtre : 'divers', date_document: null, notes: '',
+    titre: '', categorie: lieu.equipement ? lieu.equipement.categorieFichier : etat.filtre !== 'tout' ? etat.filtre : 'divers', date_document: null, notes: '',
   };
   let choixCategorie = categorie(depart.categorie).id;
   let dateDocument = depart.date_document || null;
@@ -937,7 +999,7 @@ async function afficherFormulaire(zone, contexte, id) {
   const texteBouton = existant ? 'Enregistrer' : 'Ajouter';
   const boutonEnregistrer = h('button', { type: 'button', class: 'bouton principal' }, texteBouton);
   const boutonAnnuler = h('button', { type: 'button', class: 'bouton' }, 'Annuler');
-  const quitter = (idFiche) => (idFiche ? aller(`infos/fichiers/${idFiche}`, true) : aller('infos/fichiers', true));
+  const quitter = (idFiche) => (idFiche ? aller(`${lieu.base}/${idFiche}`, true) : aller(lieu.retour, true));
   let enCours = false;
 
   boutonAnnuler.addEventListener('click', () => {
@@ -996,15 +1058,8 @@ async function afficherFormulaire(zone, contexte, id) {
 
     // 1) assez de place ?
     boutonEnregistrer.textContent = 'Envoi…';
-    try {
-      const espace = await lireEspace(supabase);
-      const ajout = envoi.taille + (envoi.vignette ? envoi.vignette.size : 0);
-      if (espace.total + ajout > ESPACE_MAX) {
-        return echec(`Plus assez de place : ${poids(espace.total)} utilisés sur 1${nbsp}Go. Supprime d’anciens documents pour en ajouter.`);
-      }
-    } catch (e) {
-      console.warn('Fichiers : espace utilisé indisponible', e);   // on tente quand même
-    }
+    const plein = await manqueDePlace(supabase, envoi.taille + (envoi.vignette ? envoi.vignette.size : 0));
+    if (plein) return echec(plein);
 
     // 2) le fichier (et sa vignette) dans le stockage
     const numero = crypto.randomUUID();
@@ -1027,7 +1082,10 @@ async function afficherFormulaire(zone, contexte, id) {
     // 3) la fiche du document
     boutonEnregistrer.textContent = 'Enregistrement…';
     const { data, error } = await supabase.from('documents')
-      .insert({ ...donnees, chemin, vignette, type: envoi.type, taille: envoi.taille })
+      .insert({
+        ...donnees, chemin, vignette, type: envoi.type, taille: envoi.taille,
+        ...(lieu.equipement ? { equipement_id: lieu.equipement.id } : {}),
+      })
       .select(COLONNES).single();
     if (error) {
       stockage.remove([chemin, vignette].filter(Boolean));
@@ -1038,7 +1096,7 @@ async function afficherFormulaire(zone, contexte, id) {
     etat.espace = null;
     modifie = false;
     message('Document ajouté ✅', 'succes');
-    quitter(data.id);
+    quitter(lieu.equipement ? null : data.id);   // depuis un équipement : retour à sa fiche
   });
 
   async function supprimer() {
@@ -1061,10 +1119,13 @@ async function afficherFormulaire(zone, contexte, id) {
   const formulaire = h('div', { class: 'ip-formulaire' },
     h('a', {
       class: 'ip-retour',
-      href: existant ? `#/infos/fichiers/${existant.id}` : '#/infos/fichiers',
+      href: existant ? `#/${lieu.base}/${existant.id}` : `#/${lieu.retour}`,
       onclick: (ev) => { ev.preventDefault(); boutonAnnuler.click(); },
-    }, existant ? '‹ Fiche' : '‹ Fichiers'),
+    }, existant ? '‹ Fiche' : `‹ ${lieu.texteRetour}`),
     h('h2', { class: 'ip-formulaire-titre' }, existant ? 'Modifier le document' : 'Nouveau document'),
+    !existant && lieu.equipement
+      ? h('p', { class: 'petit ip-note ip-note-relie' }, `Il sera relié à 🔧 ${lieu.equipement.nom} et rangé aussi dans Infos pratiques › Fichiers.`)
+      : null,
 
     blocFichier,
 
