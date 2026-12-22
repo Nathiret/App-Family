@@ -84,6 +84,17 @@ export default {
           console.error('Maison et Infos : pilule du stock indisponible', e);
         }
       })(),
+      // Carnet de maison : « Entretien dans 45 j » (orange à 7 jours ou moins).
+      actif('carnet') && (async () => {
+        try {
+          const { resumeEntretiens } = await import('../carnet/entretiens.js');
+          const prochain = await resumeEntretiens(supabase);
+          if (prochain) ecrirePastille(plan.pastilles.carnet, prochain.court, { ton: prochain.etat === 'ok' ? '' : 'po' });
+          else ecrirePastille(plan.pastilles.carnet, 'Aucun entretien prévu');
+        } catch (e) {
+          console.error('Maison et Infos : pilule du carnet indisponible', e);
+        }
+      })(),
     ]);
   },
 };

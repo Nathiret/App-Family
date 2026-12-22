@@ -81,7 +81,7 @@ function numeroComposable(tel) {
   const t = String(tel || '').trim();
   return (t.startsWith('+') ? '+' : '') + t.replace(/\D/g, '');
 }
-const lienAppel = (tel) => `tel:${numeroComposable(tel)}`;
+export const lienAppel = (tel) => `tel:${numeroComposable(tel)}`;
 const lienSms = (tel) => `sms:${numeroComposable(tel)}`;
 
 /** Numéro international d'un GSM (« 32470123456 »), ou null si c'est un fixe. */

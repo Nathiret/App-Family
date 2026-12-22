@@ -2,25 +2,28 @@
 //  CARNET DE MAISON — LA FICHE D'UN ÉQUIPEMENT
 // =============================================================
 //  - Photo, garantie, marque, n° de série (à copier), achat, notes.
-//  - Fichiers reliés : ce sont des fichiers d'Infos pratiques.
-//    « + Ajouter un fichier » : en envoyer un nouveau, ou choisir
-//    parmi ceux qui sont déjà dans Infos pratiques. « Détacher »
-//    enlève seulement le lien : le fichier n'est pas effacé.
+//  - Prochains entretiens : ce sont des Tâches reliées à
+//    l'équipement. « + Ajouter un entretien » ouvre le formulaire
+//    des Tâches déjà rempli.
+//  - Historique : nombre et coût total ; toucher = onglet
+//    Historique, filtré sur cet équipement.
+//  - Fichiers reliés : voir fichiers-relies.js.
 //  - « On ne l'a plus » : range l'équipement dans les anciens.
 //  - « Supprimer » : pour une erreur.
 //  Ouvert par module.js (adresses #/carnet/<id>…).
 // =============================================================
 
 import { h, vider } from '../../core/ui.js';
-import { ligneGlissable, fermerLigneOuverte } from '../../core/glisser.js';
-import { aller, enteteFiche, titreSection, avecPoints, copier, correspond } from '../infos/commun.js';
+import { aller, enteteFiche, titreSection, avecPoints, copier } from '../infos/commun.js';
 import {
-  CATEGORIES as CATEGORIES_FICHIERS, categorie as categorieFichier, afficherFichierRelie, lireDocuments, oublierDocuments,
-  demanderLiens, dateLongue, aujourdhui, genreTexte, poids, trier, texteRecherche,
+  afficherFichierRelie, oublierDocuments, demanderLiens, dateLongue, aujourdhui,
 } from '../infos/fichiers.js';
 import {
-  COLONNES, nbsp, categorie, garantie, etat, memoriser, noterNettoyage, ecouter, remplirVignettes,
+  COLONNES, nbsp, categorie, garantie, etat, memoriser, noterNettoyage, ecouter,
 } from './module.js';
+import { lireEntretiens, delaiEntretien } from './entretiens.js';
+import { chargerHistorique, evenements, filtrerHistorique, totalCentimes, euros, nombres } from './historique.js';
+import { sectionFichiers, afficherChoix } from './fichiers-relies.js';
 
 const STOCKAGE = 'documents';
 
@@ -122,9 +125,13 @@ export async function afficherFiche(zone, contexte, id) {
   if (!e) return introuvable(zone);
 
   const page = h('div', {});
-  const zoneFichiers = h('section', { class: 'ip-section carnet-fichiers' });
-  let fichiers = null;         // null = pas encore lus
-  let choixOuvert = false;     // « Nouveau fichier | Choisir… » visible ?
+  const zoneEntretiens = h('section', { class: 'ip-section carnet-entretiens' });
+  const zoneHistorique = h('section', {});
+  const fichiers = sectionFichiers(contexte, lienEquipement(e), 'Notice, facture, rapport de contrôle, schéma… rien pour l’instant.');
+  const avecTaches = (contexte.modules || []).some((m) => m.id === 'taches');
+  let entretiens = null;       // null = pas encore lus
+  let passe = null;            // interventions et entretiens faits
+  let erreurSuivi = false;
   let photoAffichee = null;    // { chemin, element } : évite de recharger la photo
   zone.append(page);
 
@@ -208,7 +215,9 @@ export async function afficherFiche(zone, contexte, id) {
         : null,
       blocPhoto(),
       detailsEquipement(),
-      zoneFichiers,
+      zoneEntretiens,
+      zoneHistorique,
+      fichiers.element,
       h('div', { class: 'carnet-fin' },
         e.retire_le ? null : h('button', {
           type: 'button', class: 'bouton large',
@@ -218,62 +227,72 @@ export async function afficherFiche(zone, contexte, id) {
           type: 'button', class: 'bouton discret large ip-supprimer',
           onclick: async () => { if (await supprimerEquipement(contexte, e)) aller('carnet', true); },
         }, '🗑️ Supprimer l’équipement'))));
-    dessinerFichiers();
+    dessinerEntretiens();
+    dessinerHistorique();
   }
 
-  // ---------- Fichiers reliés ---------------------------------
-  function dessinerFichiers() {
-    fermerLigneOuverte();
-    vider(zoneFichiers);
-    zoneFichiers.append(titreSection('Fichiers', Array.isArray(fichiers) ? fichiers.length : 0));
-    if (fichiers === null) {
-      zoneFichiers.append(h('p', { class: 'petit centre' }, 'Chargement…'));
-    } else if (fichiers === 'erreur') {
-      zoneFichiers.append(h('p', { class: 'petit centre' }, 'Impossible de lire les fichiers. Vérifie ta connexion.'));
-    } else if (fichiers.length) {
-      const aRemplir = [];
-      zoneFichiers.append(h('ul', { class: 'glisse-liste' }, fichiers.map((d) => ligneGlissable({
-        classe: 'ip-ligne',
-        contenu: [
-          ...contenuDocument(d, aRemplir),
-          h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›'),
-        ],
-        actions: [{ texte: 'Détacher', onclick: () => detacher(d) }],
-        onAppui: () => aller(`carnet/${e.id}/fichiers/${d.id}`),
-      }))));
-      remplirVignettes(supabase, aRemplir);
+  // ---------- Entretiens à venir ------------------------------
+  function dessinerEntretiens() {
+    vider(zoneEntretiens);
+    if (e.retire_le && !(entretiens || []).length) return;
+    const n = (entretiens || []).length;
+    zoneEntretiens.append(titreSection(n > 1 ? 'Prochains entretiens' : 'Prochain entretien', n > 1 ? n : 0));
+    if (entretiens === null) {
+      zoneEntretiens.append(h('p', { class: 'petit centre' }, erreurSuivi ? 'Impossible de lire les entretiens. Vérifie ta connexion.' : 'Chargement…'));
+    } else if (n) {
+      zoneEntretiens.append(h('ul', { class: 'glisse-liste' }, entretiens.map((t) => {
+        const d = delaiEntretien(t.echeance);
+        return h('li', { class: 'glisse-ligne ip-ligne' }, h('button', {
+          type: 'button', class: 'glisse-avant', onclick: () => aller(`taches/${t.id}/carnet/${e.id}`),
+        },
+        h('span', { class: 'ip-texte' },
+          h('span', { class: 'ip-nom' }, t.titre),
+          h('span', { class: 'ip-details' }, t.echeance ? dateLongue(t.echeance) : 'Sans date')),
+        d ? h('span', { class: `carnet-garantie ${d.etat}` }, d.delai) : null,
+        h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›')));
+      })));
     } else {
-      zoneFichiers.append(h('p', { class: 'petit carnet-aucun-fichier' }, 'Notice, facture, rapport de contrôle, schéma… rien pour l’instant.'));
+      zoneEntretiens.append(h('p', { class: 'petit carnet-aucun-fichier' }, 'Révision, détartrage, contrôle… rien de prévu pour l’instant.'));
     }
-    zoneFichiers.append(choixOuvert
-      ? h('div', { class: 'carnet-choix' },
-        h('button', { type: 'button', class: 'bouton', onclick: () => aller(`carnet/${e.id}/fichiers/nouveau`) },
-          h('span', { 'aria-hidden': 'true' }, '📎'), 'Nouveau fichier'),
-        h('button', { type: 'button', class: 'bouton', onclick: () => aller(`carnet/${e.id}/fichiers/choisir`) },
-          h('span', { 'aria-hidden': 'true' }, '📇'), 'Choisir dans Infos pratiques'))
-      : h('button', {
-        type: 'button', class: 'bouton large carnet-ajouter',
-        onclick: () => { choixOuvert = true; dessinerFichiers(); },
-      }, '+ Ajouter un fichier'));
+    if (!e.retire_le && avecTaches) {
+      zoneEntretiens.append(h('button', {
+        type: 'button', class: 'bouton large carnet-ajouter', onclick: () => aller(`taches/nouvelle/carnet/${e.id}`),
+      }, '+ Ajouter un entretien'));
+    }
   }
 
-  async function detacher(d) {
-    const { error } = await supabase.from('documents').update({ equipement_id: null }).eq('id', d.id);
-    if (error) return message(`Impossible de détacher : ${error.message}`, 'erreur');
-    if (Array.isArray(fichiers)) fichiers = fichiers.filter((x) => x.id !== d.id);
-    oublierDocuments();
-    dessinerFichiers();
-    message(`«${nbsp}${d.titre}${nbsp}» détaché (il reste dans Infos pratiques)`, 'succes');
+  // ---------- Historique (résumé, ouvre l'onglet filtré) ------
+  function dessinerHistorique() {
+    vider(zoneHistorique);
+    if (!passe) return;
+    const total = totalCentimes(passe);
+    zoneHistorique.append(
+      h('div', { class: 'carte ip-details-carte' }, h('div', { class: 'ip-detail-ligne' },
+        h('a', {
+          class: 'ip-detail-lien', href: '#/carnet/historique', onclick: () => filtrerHistorique(e.id),
+        },
+        h('span', { class: 'ip-detail-nom' }, 'Historique'),
+        (passe.length ? nombres(passe) : ['Rien pour l’instant']).map((texte) => h('span', { class: 'ip-detail-valeur' }, texte))),
+        total === null ? null : h('span', { class: 'carnet-cout' }, euros(total)),
+        h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›'))));
   }
 
-  async function lireFichiers() {
+  async function lireSuivi() {
     try {
-      fichiers = (await lireDocuments(supabase, id)).sort(trier);
+      const [aVenir, faits] = await Promise.all([
+        lireEntretiens(supabase, id),
+        chargerHistorique(supabase).then(() => evenements().filter((x) => x.equipement_id === id)),
+      ]);
+      entretiens = aVenir;
+      passe = faits;
+      erreurSuivi = false;
     } catch (err) {
-      console.warn('Carnet de maison : fichiers indisponibles', err);
-      if (!Array.isArray(fichiers)) fichiers = 'erreur';
+      console.warn('Carnet de maison : entretiens indisponibles', err);
+      erreurSuivi = true;
     }
-    if (page.isConnected) dessinerFichiers();
+    if (!page.isConnected) return;
+    dessinerEntretiens();
+    dessinerHistorique();
   }
 
   // ---------- Synchro en direct -------------------------------
@@ -285,156 +304,40 @@ export async function afficherFiche(zone, contexte, id) {
       if (!recent) { page.replaceChildren(); introuvable(page); return; }
       e = recent;
       if (JSON.stringify(e) !== signature) { signature = JSON.stringify(e); dessiner(); }
-      await lireFichiers();
+      await Promise.all([fichiers.lire(), lireSuivi()]);
     } catch (err) {
       console.error('Carnet de maison : rechargement impossible', err);
     }
   }
-  noterNettoyage(ecouter(supabase, 'carnet-fiche', ['equipements', 'documents'], actualiser));
+  noterNettoyage(ecouter(supabase, 'carnet-fiche', ['equipements', 'documents', 'taches', 'interventions'], actualiser));
 
   dessiner();
-  lireFichiers();
-}
-
-/** Vignette + titre + détails d'un fichier (liste de la fiche et choix). */
-function contenuDocument(d, aRemplir, etiquette = null) {
-  const rond = h('span', { class: `ip-rond ip-vignette${d.type === 'pdf' ? ' ip-vignette-pdf' : ''}`, 'aria-hidden': 'true' },
-    d.type === 'pdf' ? h('span', { class: 'ip-vignette-genre' }, 'PDF') : categorieFichier(d.categorie).icone);
-  if (d.vignette) aRemplir.push({ chemin: d.vignette, rond });
-  return [
-    rond,
-    h('span', { class: 'ip-texte' },
-      h('span', { class: 'ip-nom' }, d.titre),
-      h('span', { class: 'ip-details' },
-        avecPoints([d.date_document ? dateLongue(d.date_document) : null, genreTexte(d), poids(d.taille)])),
-      etiquette ? h('span', { class: 'ip-details ip-relie' }, etiquette) : null),
-  ];
+  fichiers.lire();
+  lireSuivi();
 }
 
 
 // =============================================================
 //  ÉCRANS D'UN FICHIER (mêmes écrans que dans Infos pratiques)
 // =============================================================
+/** Description de l'équipement pour les écrans de fichiers. */
+function lienEquipement(e) {
+  return {
+    id: e.id,
+    nom: e.nom,
+    colonne: 'equipement_id',
+    adresse: `carnet/${e.id}`,
+    // Catégorie proposée pour un nouveau fichier.
+    categorieFichier: categorie(e.categorie).id === 'voiture' ? 'voiture' : 'factures',
+  };
+}
+
 export async function afficherFichier(zone, contexte, id, premier, second) {
   const adresse = location.hash;
   const e = await lireEquipement(contexte.supabase, id);
   if (location.hash !== adresse) return;
   if (!e) return introuvable(zone);
-  if (premier === 'choisir') return afficherChoix(zone, contexte, e);
-  // Catégorie proposée pour un nouveau fichier.
-  const categorieProposee = categorie(e.categorie).id === 'voiture' ? 'voiture' : 'factures';
-  return afficherFichierRelie(zone, contexte, { id: e.id, nom: e.nom, categorieFichier: categorieProposee }, premier, second);
-}
-
-
-// =============================================================
-//  ÉCRAN — CHOISIR DANS INFOS PRATIQUES
-// =============================================================
-async function afficherChoix(zone, contexte, e) {
-  const { supabase, message } = contexte;
-  const choisis = new Set();
-  let documents = [];
-  let recherche = '';
-  let enCours = false;
-
-  const champ = h('input', {
-    type: 'search', class: 'ip-recherche carnet-recherche', autocomplete: 'off', enterkeyhint: 'search',
-    placeholder: 'Rechercher un document…', 'aria-label': 'Rechercher un document…', hidden: true,
-  });
-  champ.addEventListener('input', () => { recherche = champ.value; dessiner(); });
-  champ.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); champ.blur(); } });
-  const zoneListe = h('div', { class: 'ip-liste' }, h('p', { class: 'chargement' }, 'Chargement…'));
-  const boutonAnnuler = h('button', { type: 'button', class: 'bouton', onclick: () => { if (!enCours) aller(`carnet/${e.id}`, true); } }, 'Annuler');
-  const boutonRelier = h('button', { type: 'button', class: 'bouton principal', disabled: true, onclick: relier }, 'Relier');
-  zone.append(h('div', { class: 'ip-formulaire' },
-    h('a', {
-      class: 'ip-retour', href: `#/carnet/${e.id}`,
-      onclick: (ev) => { ev.preventDefault(); boutonAnnuler.click(); },
-    }, `‹ ${e.nom}`),
-    h('h2', { class: 'ip-formulaire-titre' }, 'Choisir dans Infos pratiques'),
-    champ, zoneListe,
-    h('div', { class: 'ip-barre-bas' }, boutonAnnuler, boutonRelier)));
-
-  const estRelie = (d) => Boolean(d.equipement_id || d.intervention_id);
-  const lienActuel = (d) => (d.equipement ? `🔧 ${d.equipement.nom}` : '🔧 Une intervention');
-
-  function majBouton() {
-    const n = choisis.size;
-    boutonRelier.disabled = !n;
-    boutonRelier.textContent = n > 1 ? `Relier ${n} fichiers` : n ? 'Relier 1 fichier' : 'Relier';
-  }
-
-  function dessiner() {
-    vider(zoneListe);
-    if (!documents.length) {
-      zoneListe.append(h('div', { class: 'carte ip-vide' },
-        h('p', { class: 'ip-vide-titre' }, 'Aucun autre fichier dans Infos pratiques'),
-        h('p', { class: 'petit' }, `Reviens à la fiche et choisis «${nbsp}Nouveau fichier${nbsp}» pour en ajouter un.`)));
-      return;
-    }
-    const visibles = documents.filter((d) => correspond(texteRecherche(d), recherche)).sort(trier);
-    if (!visibles.length) {
-      zoneListe.append(h('p', { class: 'vide ip-aucun' }, `Aucun document ne correspond à «${nbsp}${recherche.trim()}${nbsp}».`));
-      return;
-    }
-    const aRemplir = [];
-    const section = (titre, liste) => {
-      if (!liste.length) return;
-      zoneListe.append(h('section', { class: 'ip-section' },
-        titreSection(titre, liste.length),
-        h('ul', { class: 'glisse-liste' }, liste.map((d) => ligneChoix(d, aRemplir)))));
-    };
-    for (const cat of CATEGORIES_FICHIERS) {
-      section(`${cat.icone} ${cat.nom}`, visibles.filter((d) => !estRelie(d) && categorieFichier(d.categorie).id === cat.id));
-    }
-    section('Déjà reliés ailleurs', visibles.filter(estRelie));
-    remplirVignettes(supabase, aRemplir);
-  }
-
-  function ligneChoix(d, aRemplir) {
-    const bouton = h('button', {
-      type: 'button', class: 'glisse-avant', role: 'checkbox', 'aria-checked': choisis.has(d.id) ? 'true' : 'false',
-      onclick: () => {
-        if (enCours) return;
-        if (choisis.has(d.id)) choisis.delete(d.id);
-        else {
-          if (estRelie(d) && !confirm(`«${nbsp}${d.titre}${nbsp}» est déjà relié à ${lienActuel(d)}.\nUn fichier n’a qu’un seul lien${nbsp}: le relier plutôt à «${nbsp}${e.nom}${nbsp}»${nbsp}?`)) return;
-          choisis.add(d.id);
-        }
-        bouton.setAttribute('aria-checked', choisis.has(d.id) ? 'true' : 'false');
-        majBouton();
-      },
-    }, contenuDocument(d, aRemplir, estRelie(d) ? lienActuel(d) : null),
-    h('span', { class: 'carnet-coche', 'aria-hidden': 'true' }));
-    return h('li', { class: 'glisse-ligne ip-ligne' }, bouton);
-  }
-
-  async function relier() {
-    if (enCours || !choisis.size) return;
-    enCours = true;
-    boutonRelier.disabled = true;
-    boutonAnnuler.disabled = true;
-    boutonRelier.textContent = 'Enregistrement…';
-    const { error } = await supabase.from('documents')
-      .update({ equipement_id: e.id, intervention_id: null }).in('id', [...choisis]);
-    if (error) {
-      enCours = false;
-      boutonAnnuler.disabled = false;
-      majBouton();
-      message(`Impossible de relier : ${error.message}`, 'erreur');
-      return;
-    }
-    oublierDocuments();
-    message(choisis.size > 1 ? `${choisis.size} fichiers reliés ✅` : 'Fichier relié ✅', 'succes');
-    aller(`carnet/${e.id}`, true);
-  }
-
-  try {
-    documents = (await lireDocuments(supabase)).filter((d) => d.equipement_id !== e.id);
-    champ.hidden = !documents.length;
-    dessiner();
-  } catch (err) {
-    zoneListe.replaceChildren(h('p', { class: 'vide' }, 'Impossible de charger les documents. Vérifie ta connexion.'));
-    message(err.message, 'erreur');
-  }
+  const lien = lienEquipement(e);
+  if (premier === 'choisir') return afficherChoix(zone, contexte, lien);
+  return afficherFichierRelie(zone, contexte, lien, premier, second);
 }

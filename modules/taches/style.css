@@ -386,6 +386,11 @@ a.bouton { text-decoration: none; }
   accent-color: var(--accent);
 }
 
+/* Équipement (Carnet de maison) et rappel de choisir une date */
+.taches-equipement { margin-top: 0.1rem; }
+.taches-champs .taches-date-aide { margin: 0.45rem 0 0; font-size: 0.84rem; color: var(--pilule-orange-texte); }
+.taches-champs .taches-date-aide[hidden] { display: none; }
+
 /* Répéter */
 .taches-repetition:empty { display: none; }
 .taches-intervalle {

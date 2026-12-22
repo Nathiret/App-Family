@@ -7,10 +7,17 @@
 //
 //  Fichiers du module :
 //  - module.js     : réglages, liste des équipements (ce fichier) ;
-//  - fiche.js      : fiche d'un équipement, fichiers reliés,
+//  - fiche.js      : fiche d'un équipement, prochains entretiens,
 //                    « On ne l'a plus », suppression ;
-//  - formulaire.js : ajouter / modifier un équipement.
-//  Les entretiens et l'historique arrivent à l'étape 7.3c.
+//  - formulaire.js : ajouter / modifier un équipement ;
+//  - entretiens.js : entretiens à venir (« Entretien dans 12 j ») ;
+//  - historique.js : onglet Historique (interventions et
+//                    entretiens faits, totaux) ;
+//  - intervention.js : fiche et formulaire d'une intervention ;
+//  - fichiers-relies.js : fichiers d'un équipement ou d'une
+//                    intervention.
+//  Un entretien est une tâche du module Tâches, reliée à un
+//  équipement : c'est là qu'on le coche.
 //
 //  Base de données : tables « equipements » et « interventions »
 //  (script supabase/14-carnet-maison.sql). Les photos et les
@@ -29,6 +36,7 @@ import {
   chargerStyle as chargerStyleInfos, aller, correspond, barreRecherche, titreSection, avecPoints,
 } from '../infos/commun.js';
 import { demanderLiens, dateLongue, aujourdhui } from '../infos/fichiers.js';
+import { joursEntre, lireEntretiens, delaiEntretien } from './entretiens.js';
 
 
 // -------------------------------------------------------------
@@ -65,10 +73,6 @@ export const nbsp = '\u00a0';
 export const categorie = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
 const trierParNom = (a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base', numeric: true });
 
-function joursEntre(debut, fin) {
-  const jour = (t) => { const [a, m, j] = t.split('-').map(Number); return Date.UTC(a, m - 1, j); };
-  return Math.round((jour(fin) - jour(debut)) / 86400000);
-}
 function moisEntre(debut, fin) {
   const [a1, m1, j1] = debut.split('-').map(Number);
   const [a2, m2, j2] = fin.split('-').map(Number);
@@ -94,6 +98,17 @@ export function garantie(fin) {
 
 function texteRecherche(e) {
   return [e.nom, e.marque, e.modele, e.piece, e.numero_serie, categorie(e.categorie).nom].join(' ');
+}
+
+/** Onglets « Équipements | Historique ». */
+export function barreOnglets(actif) {
+  const onglets = [{ id: 'equipements', nom: 'Équipements', adresse: 'carnet' }, { id: 'historique', nom: 'Historique', adresse: 'carnet/historique' }];
+  return h('div', { class: 'ip-onglets carnet-onglets', role: 'tablist', 'aria-label': 'Carnet de maison' },
+    onglets.map((o) => h('button', {
+      type: 'button', role: 'tab', class: `ip-onglet${o.id === actif ? ' actif' : ''}`,
+      'aria-selected': o.id === actif ? 'true' : 'false',
+      onclick: () => { if (o.id !== actif) aller(o.adresse, true); },
+    }, o.nom)));
 }
 
 /** Remplace les icônes par les vignettes des photos : [{ chemin, rond }]. */
@@ -125,6 +140,7 @@ function chargerStyle() {
 export const etat = {
   equipements: [],
   charge: false,
+  entretiens: [],          // entretiens à faire (tâches reliées), le plus proche d'abord
   recherche: '',
   filtre: 'tout',          // 'tout' ou un id de catégorie
   anciensOuverts: false,   // section « Anciens équipements » dépliée ?
@@ -184,11 +200,24 @@ export default {
 
   // Adresses : #/carnet, #/carnet/nouveau, #/carnet/<id>,
   // #/carnet/<id>/modifier, #/carnet/<id>/fichiers/…
+  // #/carnet/historique, #/carnet/historique/… (voir intervention.js)
   async afficher(zone, contexte) {
     chargerStyle();
     if (nettoyagePrecedent) nettoyagePrecedent();
-    const [, premier, second, troisieme, quatrieme] = location.hash.replace(/^#\/?/, '').split('/');
+    const [, premier, second, troisieme, quatrieme, cinquieme] = location.hash.replace(/^#\/?/, '').split('/');
     if (!premier) return afficherListe(zone, contexte);
+    if (premier === 'historique') {
+      if (!second) {
+        const { afficherHistorique } = await import('./historique.js');
+        return afficherHistorique(zone, contexte);
+      }
+      const inter = await import('./intervention.js');
+      if (second === 'nouveau') return inter.afficherFormulaire(zone, contexte, { equipement: troisieme });
+      if (second === 'completer') return inter.afficherFormulaire(zone, contexte, { idTache: troisieme });
+      if (troisieme === 'modifier') return inter.afficherFormulaire(zone, contexte, { id: second });
+      if (troisieme === 'fichiers' && quatrieme) return inter.afficherFichier(zone, contexte, second, quatrieme, cinquieme);
+      return inter.afficherFiche(zone, contexte, second);
+    }
     if (premier === 'nouveau' || second === 'modifier') {
       const { afficherFormulaire } = await import('./formulaire.js');
       return afficherFormulaire(zone, contexte, premier === 'nouveau' ? null : premier);
@@ -216,7 +245,7 @@ async function afficherListe(zone, contexte) {
   const zoneFiltres = h('div', { class: 'ip-puces', role: 'group', 'aria-label': 'Catégories' });
   const zoneListe = h('div', { class: 'ip-liste' });
   const zoneBas = h('div', {});
-  zone.append(recherche.element, zoneFiltres, zoneListe, zoneBas);
+  zone.append(barreOnglets('equipements'), recherche.element, zoneFiltres, zoneListe, zoneBas);
 
   function dessiner() {
     if (!zoneListe.isConnected) return;
@@ -303,13 +332,17 @@ async function afficherListe(zone, contexte) {
       e.piece || null,
       e.marque || null,
     ]);
+    // « Entretien dans 12 j » : le prochain entretien daté.
+    const prochain = etat.entretiens.find((t) => t.equipement_id === e.id && t.echeance);
+    const delai = prochain && !e.retire_le ? delaiEntretien(prochain.echeance) : null;
     const li = ligneGlissable({
       classe: `ip-ligne${genre === 'ancien' ? ' carnet-ancien' : ''}`,
       contenu: [
         rond,
         h('span', { class: 'ip-texte' },
           h('span', { class: 'ip-nom' }, e.nom),
-          details.length ? h('span', { class: 'ip-details' }, details) : null),
+          details.length ? h('span', { class: 'ip-details' }, details) : null,
+          delai ? h('span', { class: `ip-details carnet-entretien ${delai.etat}` }, delai.court) : null),
         h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›'),
       ],
       actions: [
@@ -331,15 +364,23 @@ async function afficherListe(zone, contexte) {
   }
 
   // ---------- Chargement et synchro en direct -----------------
+  // (Sans les entretiens, la liste s'affiche quand même.)
+  async function chargerTout() {
+    await Promise.all([
+      chargerEquipements(supabase),
+      lireEntretiens(supabase).then((liste) => { etat.entretiens = liste; })
+        .catch((e) => console.warn('Carnet de maison : entretiens indisponibles', e)),
+    ]);
+  }
   async function recharger() {
     try {
-      await chargerEquipements(supabase);
+      await chargerTout();
       dessiner();
     } catch (e) {
       console.error('Carnet de maison : rechargement impossible', e);
     }
   }
-  noterNettoyage(ecouter(supabase, 'carnet-equipements', ['equipements'], recharger));
+  noterNettoyage(ecouter(supabase, 'carnet-equipements', ['equipements', 'taches'], recharger));
 
   const revenir = etat.defilement;
   etat.defilement = 0;
@@ -351,7 +392,7 @@ async function afficherListe(zone, contexte) {
   }
   zoneListe.append(h('p', { class: 'chargement' }, 'Chargement…'));
   try {
-    await chargerEquipements(supabase);
+    await chargerTout();
     dessiner();
   } catch (e) {
     vider(zoneListe);

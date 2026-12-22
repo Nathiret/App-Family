@@ -13,12 +13,17 @@
 //    et « Tout le foyer »
 //  - Rangées par date : En retard, Aujourd'hui, Demain, Cette
 //    semaine, Plus tard, Sans date ; puis « Faites » (7 jours)
+//  - Équipement 🔧 : une tâche reliée à un équipement du Carnet
+//    de maison est un « entretien » (script 14-carnet-maison.sql)
 //  - Mise à jour en direct sur les deux téléphones
 //
 //  Écrans, selon l'adresse :
 //    #/taches            la liste
 //    #/taches/nouvelle   ajouter une tâche (tous les réglages)
 //    #/taches/<id>       modifier une tâche
+//    #/taches/nouvelle/carnet/<équipement>   nouvel entretien, déjà
+//    #/taches/<id>/carnet/<équipement>       rempli ; ouverts depuis le
+//                        Carnet de maison (retour à la fiche)
 //
 //  Base de données : table « taches » (script supabase/04-taches.sql).
 //  Quand on coche une tâche qui revient, c'est la base qui crée
@@ -49,6 +54,13 @@ export const CATEGORIES = [
 
 const JOURS_FAITES_VISIBLES = 7;   // les tâches faites restent visibles 7 jours
 const INTERVALLE_MAX = 99;         // « tous les 99 jours » au maximum
+
+// Nouvel entretien (depuis le Carnet de maison) : tous les 12 mois.
+// Catégorie : la même que l'équipement si c'est « voiture » ou
+// « jardin », sinon Bricolage et travaux.
+const ENTRETIEN_MOIS = 12;
+const ENTRETIEN_CATEGORIES = { voiture: 'voiture', jardin: 'jardin' };
+const ENTRETIEN_CATEGORIE_AUTRE = 'bricolage';
 
 // Texte pour une tâche confiée à tout le monde.
 const TEXTE_TOUS = 'Tous les deux';
@@ -155,7 +167,7 @@ const majuscule = (texte) => texte.charAt(0).toUpperCase() + texte.slice(1);
 // -------------------------------------------------------------
 const COLONNES = 'id, titre, notes, categorie, assigne_a, echeance, importante, fait, fait_le, fait_par, ' +
   'repetition, intervalle, jours_semaine, depuis_fait, serie_debut, precedente_id, cree_le, ' +
-  'rappel_jours, rappel_heure';
+  'rappel_jours, rappel_heure, equipement_id';
 
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 const categorie = (id) => CATEGORIES.find((c) => c.id === id) || null;
@@ -225,6 +237,8 @@ const etat = {
   taches: [],            // tâches à faire + faites depuis 7 jours
   charge: false,
   membres: [],           // [{ user_id, prenom_affiche }]
+  carnetActif: false,    // module Carnet de maison présent ?
+  equipements: [],       // [{ id, nom, categorie, retire_le }] (Carnet de maison)
   faitesOuvertes: false, // section « Faites » dépliée ?
   defilement: 0,         // position de défilement de la liste
   brouillon: null,       // pré-remplissage du formulaire (titre…)
@@ -233,13 +247,23 @@ let nettoyagePrecedent = null;
 
 async function chargerTaches(supabase) {
   const depuis = new Date(Date.now() - JOURS_FAITES_VISIBLES * 24 * 3600 * 1000).toISOString();
-  const { data, error } = await supabase.from('taches')
-    .select(COLONNES)
-    .or(`fait.eq.false,fait_le.gte.${depuis}`);
+  const [{ data, error }] = await Promise.all([
+    supabase.from('taches').select(COLONNES).or(`fait.eq.false,fait_le.gte.${depuis}`),
+    chargerEquipements(supabase),
+  ]);
   if (error) throw error;
   etat.taches = data;
   etat.charge = true;
 }
+
+/** Noms des équipements (« 🔧 Chaudière »). Sans eux, les tâches s'affichent quand même. */
+async function chargerEquipements(supabase) {
+  if (!etat.carnetActif) return;
+  const { data, error } = await supabase.from('equipements').select('id, nom, categorie, retire_le').order('nom');
+  if (error) console.warn('Tâches : équipements indisponibles', error);
+  else etat.equipements = data;
+}
+const equipement = (id) => (id && etat.equipements.find((e) => e.id === id)) || null;
 
 async function chargerMembres(supabase) {
   const { data, error } = await supabase.from('membres').select('user_id, prenom_affiche');
@@ -275,9 +299,10 @@ export default {
   async afficher(zone, contexte) {
     chargerStyle();
     if (nettoyagePrecedent) nettoyagePrecedent();
-    const [, premier] = location.hash.replace(/^#\/?/, '').split('/');
-    if (premier === 'nouvelle') return afficherFormulaire(zone, contexte, null);
-    if (premier) return afficherFormulaire(zone, contexte, premier);
+    etat.carnetActif = (contexte.modules || []).some((m) => m.id === 'carnet');
+    const [, premier, second, troisieme] = location.hash.replace(/^#\/?/, '').split('/');
+    const depuisEquipement = etat.carnetActif && second === 'carnet' && troisieme ? troisieme : null;
+    if (premier) return afficherFormulaire(zone, contexte, premier === 'nouvelle' ? null : premier, depuisEquipement);
     return afficherListe(zone, contexte);
   },
 };
@@ -439,6 +464,8 @@ async function afficherListe(zone, contexte) {
     if (etat.vue === 'foyer' || !t.assigne_a) {
       if (section !== 'faites') details.push(nomPersonne(t.assigne_a, moi));
     }
+    const relie = equipement(t.equipement_id);
+    if (relie) details.push(`🔧 ${relie.nom}`);
     if (t.repetition) details.push(`↻ ${texteRepetition(t)}`);
     if (t.rappel_jours !== null && t.rappel_jours !== undefined && !t.fait) details.push('⏰');
     if (t.notes) details.push('📝');
@@ -661,9 +688,13 @@ async function afficherListe(zone, contexte) {
 // =============================================================
 //  ÉCRAN 2 — AJOUTER / MODIFIER UNE TÂCHE
 // =============================================================
-async function afficherFormulaire(zone, contexte, id) {
+// « depuisEquipement » : ouvert depuis la fiche de cet équipement
+// (Carnet de maison) ; on y revient en quittant le formulaire.
+async function afficherFormulaire(zone, contexte, id, depuisEquipement = null) {
   const { supabase, message } = contexte;
   const moi = contexte.utilisateur.id;
+  const adresse = location.hash;
+  const retour = depuisEquipement ? `carnet/${depuisEquipement}` : 'taches';
 
   // La tâche à modifier (en mémoire, sinon dans la base).
   let existante = null;
@@ -677,7 +708,7 @@ async function afficherFormulaire(zone, contexte, id) {
       zone.append(
         h('div', { class: 'carte' },
           h('p', {}, 'Cette tâche n’existe plus (elle a peut-être été supprimée sur l’autre téléphone).'),
-          h('a', { class: 'bouton large', href: '#/taches' }, '‹ Retour aux tâches'))
+          h('a', { class: 'bouton large', href: `#/${retour}` }, depuisEquipement ? '‹ Retour à l’équipement' : '‹ Retour aux tâches'))
       );
       return;
     }
@@ -685,14 +716,26 @@ async function afficherFormulaire(zone, contexte, id) {
   if (!etat.membres.length) {
     try { await chargerMembres(supabase); } catch (e) { console.warn('Tâches : membres indisponibles', e); }
   }
+  if (etat.carnetActif && (depuisEquipement || !etat.equipements.length)) await chargerEquipements(supabase);
+  if (location.hash !== adresse) return;   // on a changé d'écran pendant la lecture
   const brouillon = existante ? null : (etat.brouillon || {});
   etat.brouillon = null;
+  // Nouvel entretien : tout est proposé, sauf la date (à choisir).
+  const aEntretenir = existante ? null : equipement(depuisEquipement);
+  const entretien = aEntretenir ? {
+    titre: `Entretien ${aEntretenir.nom}`,
+    categorie: ENTRETIEN_CATEGORIES[aEntretenir.categorie] || ENTRETIEN_CATEGORIE_AUTRE,
+    repetition: 'mois',
+    intervalle: ENTRETIEN_MOIS,
+    equipement_id: aEntretenir.id,
+  } : {};
   const depart = existante || {
     titre: brouillon.titre || '', notes: '', categorie: brouillon.categorie || null,
     assigne_a: brouillon.assigne_a === undefined ? moi : brouillon.assigne_a,
     echeance: null, importante: !!brouillon.importante,
     repetition: null, intervalle: 1, jours_semaine: null, depuis_fait: false,
-    rappel_jours: null, rappel_heure: null,
+    rappel_jours: null, rappel_heure: null, equipement_id: null,
+    ...entretien,
   };
 
   // Valeurs en cours de saisie
@@ -737,6 +780,8 @@ async function afficherFormulaire(zone, contexte, id) {
     if (dateValide(champDate.value)) choisirDate(champDate.value);
   });
 
+  const aideDate = h('p', { class: 'taches-aide taches-date-aide', hidden: true }, 'Choisis la date de la prochaine fois.');
+
   function choisirDate(valeur) {
     if (!valeur && rep) {
       message('Une tâche qui revient a besoin d’une date. Choisis « Jamais » dans « Répéter » pour la retirer.');
@@ -776,13 +821,15 @@ async function afficherFormulaire(zone, contexte, id) {
     const auj = aujourdhui();
     const demain = ajouterJours(auj, 1);
     const autre = echeance && echeance !== auj && echeance !== demain;
+    const sansDate = !echeance && !rep;   // une tâche qui revient attend une date
     puceAujourdhui.classList.toggle('actif', echeance === auj);
     puceDemain.classList.toggle('actif', echeance === demain);
-    puceSans.classList.toggle('actif', !echeance);
+    puceSans.classList.toggle('actif', sansDate);
+    aideDate.hidden = Boolean(echeance) || !rep;
     puceAutre.classList.toggle('actif', !!autre);
     texteAutre.textContent = autre ? `📅 ${majuscule(dateCourte(echeance))}` : '📅 Autre date';
     champDate.value = echeance || '';
-    for (const [p, actif] of [[puceAujourdhui, echeance === auj], [puceDemain, echeance === demain], [puceSans, !echeance]]) {
+    for (const [p, actif] of [[puceAujourdhui, echeance === auj], [puceDemain, echeance === demain], [puceSans, sansDate]]) {
       p.setAttribute('aria-pressed', actif ? 'true' : 'false');
     }
     dessinerRappel();   // le rappel dépend de la date
@@ -810,6 +857,23 @@ async function afficherFormulaire(zone, contexte, id) {
     h('option', { value: '' }, 'Sans catégorie'),
     CATEGORIES.map((c) => h('option', { value: c.id }, `${c.icone} ${c.nom}`)));
   choixCategorie.value = categorie(depart.categorie) ? depart.categorie : '';
+
+  // ---------- Équipement (Carnet de maison) -------------------
+  const choixEquipement = h('select', { id: 'tache-equipement' });
+  {
+    const relie = depart.equipement_id || '';
+    // Les anciens équipements ne sont pas proposés (sauf s'il est déjà relié).
+    const proposes = etat.equipements.filter((e) => !e.retire_le || e.id === relie)
+      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base', numeric: true }));
+    choixEquipement.append(h('option', { value: '' }, 'Aucun'));
+    // Nom pas encore lu (connexion) : le lien est gardé tel quel.
+    if (relie && !proposes.some((e) => e.id === relie)) choixEquipement.append(h('option', { value: relie }, 'Équipement relié'));
+    for (const e of proposes) choixEquipement.append(h('option', { value: e.id }, e.nom));
+    choixEquipement.value = relie;
+  }
+  const blocEquipement = etat.carnetActif && choixEquipement.options.length > 1
+    ? h('div', { class: 'taches-equipement' }, h('label', { for: 'tache-equipement' }, '🔧 Équipement'), choixEquipement)
+    : null;
 
   const caseImportante = h('input', { type: 'checkbox', id: 'tache-importante' });
   caseImportante.checked = !!depart.importante;
@@ -1046,7 +1110,7 @@ async function afficherFormulaire(zone, contexte, id) {
   // ---------- Enregistrer / annuler ---------------------------
   const boutonEnregistrer = h('button', { type: 'button', class: 'bouton principal' }, existante ? 'Enregistrer' : 'Ajouter');
   const boutonAnnuler = h('button', { type: 'button', class: 'bouton' }, 'Annuler');
-  const quitter = () => aller('taches', true);
+  const quitter = () => aller(retour, true);
 
   boutonAnnuler.addEventListener('click', () => {
     if (modifie && !confirm('Abandonner les modifications ?')) return;
@@ -1058,6 +1122,11 @@ async function afficherFormulaire(zone, contexte, id) {
     if (!titre) {
       message('Écris ce qu’il faut faire.', 'erreur');
       champTitre.focus();
+      return;
+    }
+    if (rep && !echeance) {
+      message('Choisis la date de la prochaine fois.', 'erreur');
+      champTitre.closest('.carte').scrollIntoView({ block: 'start' });
       return;
     }
     let date = echeance;
@@ -1082,6 +1151,7 @@ async function afficherFormulaire(zone, contexte, id) {
       // Rappel : seulement avec une date (la base le refuse sinon).
       rappel_jours: date && rappelJours !== null ? rappelJours : null,
       rappel_heure: date && rappelJours !== null ? rappelHeure : null,
+      equipement_id: choixEquipement.value || null,
     };
     // Le départ de la série (le « rythme ») est redonné seulement
     // si la date ou la répétition ont changé.
@@ -1107,7 +1177,7 @@ async function afficherFormulaire(zone, contexte, id) {
     }
     memoriser(data);
     modifie = false;
-    message(existante ? 'Tâche enregistrée ✅' : 'Tâche ajoutée ✅', 'succes');
+    message(existante ? 'Tâche enregistrée ✅' : aEntretenir ? 'Entretien ajouté ✅ (aussi dans Tâches)' : 'Tâche ajoutée ✅', 'succes');
     quitter();
   });
 
@@ -1131,8 +1201,9 @@ async function afficherFormulaire(zone, contexte, id) {
     : null;
 
   const formulaire = h('div', { class: 'taches-formulaire' },
-    h('a', { class: 'taches-retour', href: '#/taches' }, '‹ Tâches'),
-    h('h2', { class: 'taches-formulaire-titre' }, existante ? 'Modifier la tâche' : 'Nouvelle tâche'),
+    h('a', { class: 'taches-retour', href: `#/${retour}` },
+      depuisEquipement ? `‹ ${(equipement(depuisEquipement) || { nom: 'Équipement' }).nom}` : '‹ Tâches'),
+    h('h2', { class: 'taches-formulaire-titre' }, existante ? 'Modifier la tâche' : aEntretenir ? 'Nouvel entretien' : 'Nouvelle tâche'),
     infoFaite,
 
     h('section', { class: 'carte taches-carte taches-champs' },
@@ -1140,13 +1211,15 @@ async function afficherFormulaire(zone, contexte, id) {
       champTitre,
       h('label', {}, 'Date limite'),
       h('div', { class: 'taches-dates' }, puceAujourdhui, puceDemain, puceAutre, puceSans),
+      aideDate,
       h('label', {}, 'Pour qui'),
       zonePersonnes,
       h('div', { class: 'taches-ligne-champs' },
         h('div', {}, h('label', { for: 'tache-categorie' }, 'Catégorie'), choixCategorie),
         h('label', { class: 'taches-case-importante', for: 'tache-importante' },
           caseImportante, h('span', {}, '❗ Importante'))
-      )
+      ),
+      blocEquipement
     ),
 
     h('section', { class: 'carte taches-carte taches-champs' },

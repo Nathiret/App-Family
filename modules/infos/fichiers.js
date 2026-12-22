@@ -21,9 +21,10 @@
 //  Base de données : table « documents » + stockage privé
 //  « documents » (script supabase/13-infos-pratiques.sql).
 //  Ouvert par module.js (adresses #/infos/fichiers…), et par le
-//  Carnet de maison pour les fichiers d'un équipement (adresses
-//  #/carnet/<équipement>/fichiers/…, fonction afficherFichierRelie).
-//  Un fichier relié à un équipement porte l'étiquette « 🔧 … ».
+//  Carnet de maison pour les fichiers d'un équipement ou d'une
+//  intervention (adresses #/carnet/…/fichiers/…, fonction
+//  afficherFichierRelie). Un fichier relié porte l'étiquette
+//  « 🔧 … » (nom de l'équipement ou titre de l'intervention).
 // =============================================================
 
 import { h, vider } from '../../core/ui.js';
@@ -76,7 +77,7 @@ const RENOUVELER_APRES = 4 * 60 * 1000;   // millisecondes
 
 const STOCKAGE = 'documents';
 const COLONNES = 'id, titre, categorie, chemin, vignette, type, taille, date_document, notes, cree_le, '
-  + 'equipement_id, intervention_id, equipement:equipement_id ( id, nom )';
+  + 'equipement_id, intervention_id, equipement:equipement_id ( id, nom ), intervention:intervention_id ( id, titre )';
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 
@@ -122,9 +123,17 @@ function dateAjout(horodatage) {
 
 export const genreTexte = (d) => (d.type === 'pdf' ? 'PDF' : 'Photo');
 
+/** À quoi le fichier est relié dans le Carnet de maison : { nom, adresse }, ou null. */
+export function lienCarnet(d) {
+  if (d.equipement) return { nom: d.equipement.nom, adresse: `carnet/${d.equipement.id}` };
+  if (d.intervention) return { nom: d.intervention.titre, adresse: `carnet/historique/${d.intervention.id}` };
+  return null;
+}
+
 export function texteRecherche(d) {
+  const lien = lienCarnet(d);
   return [d.titre, d.notes, categorie(d.categorie).nom, genreTexte(d), dateLongue(d.date_document),
-    d.equipement ? d.equipement.nom : ''].join(' ');
+    lien ? lien.nom : ''].join(' ');
 }
 
 /** Tri dans une section : date du document la plus récente d'abord,
@@ -332,10 +341,13 @@ const etat = {
 };
 let nettoyagePrecedent = null;
 
-/** Lit tous les documents (utilisé aussi par le Carnet de maison). */
-export async function lireDocuments(supabase, idEquipement = null) {
+/**
+ * Lit tous les documents, ou seulement ceux d'un équipement ou d'une
+ * intervention (colonne « equipement_id » ou « intervention_id »).
+ */
+export async function lireDocuments(supabase, idLien = null, colonne = 'equipement_id') {
   let requete = supabase.from('documents').select(COLONNES);
-  if (idEquipement) requete = requete.eq('equipement_id', idEquipement);
+  if (idLien) requete = requete.eq(colonne, idLien);
   const { data, error } = await requete;
   if (error) throw error;
   return data;
@@ -360,8 +372,8 @@ function memoriser(ligne) {
 
 // D'où l'on vient : adresse des écrans d'un fichier et texte du
 // bouton retour « ‹ … ». Depuis le Carnet de maison, un nouveau
-// fichier est relié tout de suite à l'équipement.
-const LIEU_INFOS = { base: 'infos/fichiers', retour: 'infos/fichiers', texteRetour: 'Fichiers', equipement: null };
+// fichier est relié tout de suite à l'équipement ou à l'intervention.
+const LIEU_INFOS = { base: 'infos/fichiers', retour: 'infos/fichiers', texteRetour: 'Fichiers', lien: null };
 
 export async function afficherFichiers(zone, contexte, premier, second) {
   if (!premier) {
@@ -373,10 +385,14 @@ export async function afficherFichiers(zone, contexte, premier, second) {
   return afficherUnFichier(zone, contexte, LIEU_INFOS, premier, second);
 }
 
-/** Mêmes écrans, ouverts depuis la fiche d'un équipement { id, nom, categorieFichier }. */
-export function afficherFichierRelie(zone, contexte, equipement, premier, second) {
+/**
+ * Mêmes écrans, ouverts depuis le Carnet de maison. « lien » décrit la
+ * fiche d'où l'on vient : { id, nom, colonne: 'equipement_id' ou
+ * 'intervention_id', adresse: 'carnet/…', categorieFichier }.
+ */
+export function afficherFichierRelie(zone, contexte, lien, premier, second) {
   return afficherUnFichier(zone, contexte, {
-    base: `carnet/${equipement.id}/fichiers`, retour: `carnet/${equipement.id}`, texteRetour: equipement.nom, equipement,
+    base: `${lien.adresse}/fichiers`, retour: lien.adresse, texteRetour: lien.nom, lien,
   }, premier, second);
 }
 
@@ -506,8 +522,9 @@ async function afficherListe(zone, contexte) {
       poids(d.taille),
       d.notes ? '📝' : null,
     ]);
-    // Étiquette « 🔧 Chaudière » : le fichier est relié à un équipement.
-    const etiquette = d.equipement ? h('span', { class: 'ip-details ip-relie' }, `🔧 ${d.equipement.nom}`) : null;
+    // Étiquette « 🔧 Chaudière » : fichier relié à un équipement ou à une intervention.
+    const lien = lienCarnet(d);
+    const etiquette = lien ? h('span', { class: 'ip-details ip-relie' }, `🔧 ${lien.nom}`) : null;
     const rond = h('span', { class: `ip-rond ip-vignette${d.type === 'pdf' ? ' ip-vignette-pdf' : ''}`, 'aria-hidden': 'true' },
       d.type === 'pdf' ? h('span', { class: 'ip-vignette-genre' }, 'PDF') : cat.icone);
     if (d.vignette) aRemplir.push({ chemin: d.vignette, rond });
@@ -644,7 +661,7 @@ async function lireDocument(supabase, id) {
 function introuvable(zone, lieu) {
   zone.append(h('div', { class: 'carte' },
     h('p', {}, 'Ce document n’existe plus (il a peut-être été supprimé sur l’autre téléphone).'),
-    h('a', { class: 'bouton large', href: `#/${lieu.retour}` }, lieu.equipement ? '‹ Retour à l’équipement' : '‹ Retour aux fichiers')));
+    h('a', { class: 'bouton large', href: `#/${lieu.retour}` }, lieu.lien ? '‹ Retour à la fiche' : '‹ Retour aux fichiers')));
 }
 
 async function afficherFiche(zone, contexte, id, lieu) {
@@ -727,13 +744,14 @@ async function afficherFiche(zone, contexte, id, lieu) {
         h('span', { class: 'ip-detail-nom' }, 'Fichier'),
         h('span', { class: 'ip-detail-valeur' }, `${genreTexte(d)} · ${poids(d.taille)} · ajouté le ${dateAjout(d.cree_le)}`))),
   ];
-  // Fichier relié à un équipement (l'étiquette ouvre sa fiche).
-  if (d.equipement && !lieu.equipement) {
+  // Fichier relié à un équipement ou à une intervention (l'étiquette ouvre sa fiche).
+  const lien = lienCarnet(d);
+  if (lien && !lieu.lien) {
     const ouvrable = (contexte.modules || []).some((m) => m.id === 'carnet');
     lignes.push(h('div', { class: 'ip-detail-ligne' },
-      h(ouvrable ? 'a' : 'div', { class: 'ip-detail-lien', href: ouvrable ? `#/carnet/${d.equipement.id}` : null },
+      h(ouvrable ? 'a' : 'div', { class: 'ip-detail-lien', href: ouvrable ? `#/${lien.adresse}` : null },
         h('span', { class: 'ip-detail-nom' }, 'Carnet de maison'),
-        h('span', { class: `ip-detail-valeur${ouvrable ? ' ip-detail-tel' : ''}` }, `🔧 ${d.equipement.nom}`)),
+        h('span', { class: `ip-detail-valeur${ouvrable ? ' ip-detail-tel' : ''}` }, `🔧 ${lien.nom}`)),
       ouvrable ? h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›') : null));
   }
   if (d.notes) {
@@ -789,7 +807,7 @@ async function afficherFormulaire(zone, contexte, id, lieu) {
     if (!existant) return introuvable(zone, lieu);
   }
   const depart = existant || {
-    titre: '', categorie: lieu.equipement ? lieu.equipement.categorieFichier : etat.filtre !== 'tout' ? etat.filtre : 'divers', date_document: null, notes: '',
+    titre: '', categorie: lieu.lien ? lieu.lien.categorieFichier : etat.filtre !== 'tout' ? etat.filtre : 'divers', date_document: null, notes: '',
   };
   let choixCategorie = categorie(depart.categorie).id;
   let dateDocument = depart.date_document || null;
@@ -1084,7 +1102,7 @@ async function afficherFormulaire(zone, contexte, id, lieu) {
     const { data, error } = await supabase.from('documents')
       .insert({
         ...donnees, chemin, vignette, type: envoi.type, taille: envoi.taille,
-        ...(lieu.equipement ? { equipement_id: lieu.equipement.id } : {}),
+        ...(lieu.lien ? { [lieu.lien.colonne]: lieu.lien.id } : {}),
       })
       .select(COLONNES).single();
     if (error) {
@@ -1096,7 +1114,7 @@ async function afficherFormulaire(zone, contexte, id, lieu) {
     etat.espace = null;
     modifie = false;
     message('Document ajouté ✅', 'succes');
-    quitter(lieu.equipement ? null : data.id);   // depuis un équipement : retour à sa fiche
+    quitter(lieu.lien ? null : data.id);   // depuis le Carnet de maison : retour à la fiche
   });
 
   async function supprimer() {
@@ -1123,8 +1141,8 @@ async function afficherFormulaire(zone, contexte, id, lieu) {
       onclick: (ev) => { ev.preventDefault(); boutonAnnuler.click(); },
     }, existant ? '‹ Fiche' : `‹ ${lieu.texteRetour}`),
     h('h2', { class: 'ip-formulaire-titre' }, existant ? 'Modifier le document' : 'Nouveau document'),
-    !existant && lieu.equipement
-      ? h('p', { class: 'petit ip-note ip-note-relie' }, `Il sera relié à 🔧 ${lieu.equipement.nom} et rangé aussi dans Infos pratiques › Fichiers.`)
+    !existant && lieu.lien
+      ? h('p', { class: 'petit ip-note ip-note-relie' }, `Il sera relié à 🔧 ${lieu.lien.nom} et rangé aussi dans Infos pratiques › Fichiers.`)
       : null,
 
     blocFichier,

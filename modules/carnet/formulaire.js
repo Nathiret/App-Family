@@ -40,7 +40,7 @@ function ajouterAnnees(texte, n) {
 }
 
 /** Puce « 📅 … » avec le vrai champ date posé dessus (invisible). */
-function puceDate(etiquette, onChoix) {
+export function puceDate(etiquette, onChoix) {
   const champ = h('input', { type: 'date', class: 'ip-date-cachee', min: '1900-01-01', max: '2100-12-31', 'aria-label': etiquette });
   champ.addEventListener('click', () => {
     // Ordinateur : ouvrir le calendrier du navigateur.
@@ -57,7 +57,7 @@ function puceDate(etiquette, onChoix) {
     }, actif ? `📅 ${dateCourte(date)}` : '📅 Autre', champ);
   };
 }
-const puce = (texte, actif, onclick) => h('button', {
+export const puce = (texte, actif, onclick) => h('button', {
   type: 'button', class: `ip-puce ip-puce-grille${actif ? ' actif' : ''}`, 'aria-pressed': actif ? 'true' : 'false', onclick,
 }, texte);
 
