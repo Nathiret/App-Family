@@ -238,3 +238,80 @@ textarea.en-mo-champ {
 
 .en-onglets { grid-template-columns: repeat(4, 1fr); margin-bottom: 0.7rem; }
 .en-cl .ip-ajout { margin-bottom: 1.1rem; }
+
+/* ---------- Santé : vaccins et rendez-vous (sante.js) ---------- */
+.en-va-bloc { margin-bottom: 1.1rem; }
+.en-carte-alerte { margin-top: 0.35rem; font-size: 0.82rem; }
+.en-va-attente { display: flex; align-items: center; gap: 0.7rem; min-height: 60px; margin: 0; padding: 0.4rem 0.85rem; }
+.en-va-carte { margin: 0; padding: 0; overflow: hidden; }
+.en-va-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.en-va-titre { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.en-va-nom { font-weight: 600; line-height: 1.3; }
+.en-va-detail { font-size: 0.82rem; line-height: 1.4; color: var(--greige-fonce); overflow-wrap: anywhere; }
+.en-va-prochain {
+  display: flex; align-items: center; gap: 0.7rem;
+  padding: 0.7rem 0.85rem; color: inherit; text-decoration: none;
+}
+.en-va-prochain:active, .en-va-pied:active, .en-rdv-ligne:active { background: var(--accent-doux); }
+.en-va-pilule {
+  flex: none; padding: 0.1rem 0.6rem;
+  border: 1px solid var(--greige); border-radius: 999px; background: var(--fond);
+  color: var(--greige-fonce); font-size: 0.78rem; font-weight: 600; white-space: nowrap;
+}
+.en-va-pilule.orange { border-color: var(--pilule-orange-bord); background: var(--pilule-orange-fond); color: var(--pilule-orange-texte); }
+.en-va-pilule.vert { border-color: var(--pilule-verte-bord); background: var(--pilule-verte-fond); color: var(--pilule-verte-texte); }
+.en-va-boutons { display: flex; gap: 0.5rem; }
+.en-va-boutons .bouton { flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: 0.35rem 0.6rem; border-radius: 14px; font-size: 0.95rem; white-space: nowrap; }
+.en-va-carte .en-va-boutons { padding: 0 0.85rem 0.8rem; }
+.en-va-pied {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  width: 100%; min-height: 46px; margin: 0; padding: 0.3rem 0.7rem 0.3rem 0.95rem;
+  border: none; border-top: 1px solid var(--separateur); background: transparent;
+  color: var(--accent); font: inherit; font-size: 0.95rem; font-weight: 600;
+  text-align: left; text-decoration: none; cursor: pointer;
+}
+.en-va-pied.seul { border-top: none; }
+.en-va-chevron { transition: transform 0.2s; }
+.en-va-chevron.ouvert { transform: rotate(90deg); }
+.en-rdv-ligne {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 54px;
+  padding: 0.45rem 0.7rem 0.45rem 0.95rem; border-bottom: 1px solid var(--separateur);
+  color: inherit; text-decoration: none;
+}
+.en-rdv-ligne.passe { border-bottom: none; border-top: 1px solid var(--separateur); }
+.en-rdv-ligne.passe .en-rdv-quand { color: var(--greige-fonce); }
+.en-rdv-quand { font-weight: 600; line-height: 1.3; }
+.en-rdv-plus { display: block; min-height: 48px; padding-left: 0.95rem; }
+
+/* Anniversaire */
+.en-anniversaire { padding: 0.8rem 0.85rem; }
+.en-anniversaire-texte { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.7rem; }
+.en-anniversaire .bouton { min-height: 44px; margin: 0; padding: 0.35rem 0.6rem; border-radius: 14px; white-space: nowrap; }
+.en-anniversaire .en-deux { grid-template-columns: 1fr 1fr; }
+
+/* Tous les vaccins */
+.en-va-intro { margin: 0 0 1rem; }
+.en-va-groupe { margin-bottom: 1.4rem; }
+.en-va-tete { display: flex; align-items: center; gap: 0.6rem; margin: 0 0.4rem 0.5rem; }
+.en-va-groupe .en-va-boutons { margin-top: 0.55rem; }
+.en-va-vaccin { line-height: 1.3; overflow-wrap: anywhere; }
+.en-va-dose { font-size: 0.88rem; color: var(--greige-fonce); }
+.en-va-fait { flex: none; font-size: 0.85rem; font-weight: 600; color: var(--pilule-verte-texte); white-space: nowrap; }
+.en-va-faits { margin-bottom: 1.1rem; border: 1px solid var(--greige); background: var(--surface); }
+.en-va-choix { border-bottom: 1px solid var(--separateur); }
+.en-va-choix:last-child { border-bottom: none; }
+label.en-va-case {
+  display: flex; align-items: center; gap: 0.7rem; min-height: 46px; margin: 0; padding: 0.35rem 0.8rem;
+  color: var(--texte); font-size: 1rem; font-weight: 400; cursor: pointer;
+}
+.en-va-case .en-mo-case { flex: none; }
+
+/* Panneaux de la santé */
+label.en-panneau-etiquette { display: block; color: var(--texte); }
+input.en-panneau-champ { display: block; width: 100%; height: 42px; min-width: 0; padding: 0 0.7rem; text-align: left; }
+input.en-panneau-champ[type="date"], input.en-panneau-champ[type="time"] { -webkit-appearance: none; appearance: none; line-height: 40px; }
+input.en-panneau-champ::-webkit-date-and-time-value { text-align: left; }
+.en-panneau-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.6rem; }
+.en-va-cases { margin-top: 0.6rem; }
+.en-va-cases label.en-va-case { min-height: 42px; padding: 0.2rem 0; }
+.en-va-effacer { padding: 0.45rem 0 0; border: none; background: transparent; color: var(--accent); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }

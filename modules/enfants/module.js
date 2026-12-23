@@ -4,10 +4,13 @@
 //  Écrans, selon l'adresse :
 //    #/enfants                 une carte par enfant (âge ou J-n)
 //    #/enfants/<id>            la fiche : âge ou compte à rebours,
-//                              « Elle est née ! », médecin
+//                              « Elle est née ! », vaccins,
+//                              rendez-vous, checklist, médecin
 //    #/enfants/<id>/modifier   prénom, date, médecin (modifier.js)
 //    #/enfants/<id>/checklist  checklist de naissance (checklist.js)
 //    #/enfants/<id>/preparer   modèle à ajuster (checklist.js, modele.js)
+//    #/enfants/<id>/vaccins    tous ses vaccins (sante.js)
+//    #/enfants/<id>/proposer   calendrier officiel à ajuster (sante.js)
 //
 //  Un enfant est « à naître » tant que la naissance n'est pas
 //  confirmée avec « Elle est née ! » : une date prévue dépassée ne
@@ -31,6 +34,7 @@ import {
   PILULE_ORANGE_JOURS, BOUTON_VISIBLE_JOURS,
 } from './commun.js';
 import { carteChecklist } from './checklist.js';
+import { carteAnniversaire, blocVaccins, blocRendezVous, alerteVaccins, recalerVaccins } from './sante.js';
 
 /** Lien Waze (l'adresse seule si c'est « Nom · adresse »). */
 function lienWaze(adresse) {
@@ -52,12 +56,14 @@ function carteEnfant(e) {
     ? h('span', { class: `en-pilule${proche ? ' orange' : ''}` }, compteCourt(n))
     : h('span', { class: 'en-age' }, age(e.naissance) || 'Date de naissance à ajouter');
   const detail = e.naissance ? `${e.a_naitre ? 'Prévue le ' : 'Née le '}${dateLongue(e.naissance, false)}` : null;
+  const alerte = alerteVaccins(e);
   return h('a', { class: 'carte en-carte', href: `#/enfants/${e.id}` },
     portrait(e, 64),
     h('span', { class: 'en-carte-texte' },
       h('span', { class: 'en-carte-nom' }, e.prenom),
       principal,
-      detail ? h('span', { class: 'en-carte-detail' }, detail) : null),
+      detail ? h('span', { class: 'en-carte-detail' }, detail) : null,
+      alerte ? h('span', { class: 'en-pilule en-carte-alerte orange' }, alerte) : null),
     h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›'));
 }
 
@@ -154,6 +160,7 @@ function blocNaissance(e, contexte, redessiner) {
     }
     montrer(false);
     if (data && data.length) {
+      await recalerVaccins(contexte, e.id, e.naissance, jour);
       Object.assign(trouver(e.id) || e, { naissance: jour, a_naitre: false });   // (la liste a pu être relue entre-temps)
       signalerChangementAvatars();
       message(`Bienvenue ${e.prenom}${nbsp}! 🎉`, 'succes');
@@ -194,7 +201,12 @@ function dessinerFiche(racine, contexte, id, redessiner) {
           h('span', { class: 'ip-detail-nom' }, 'Date de naissance'),
           h('span', { class: 'ip-detail-valeur' }, e.naissance ? dateLongue(e.naissance) : 'À ajouter avec «\u00a0Modifier\u00a0»')))),
     naissance ? naissance.element : null,
-    carteChecklist(e),
+    e.a_naitre ? null : carteAnniversaire(e, contexte, redessiner),
+    // Avant la naissance, la checklist passe en premier.
+    e.a_naitre ? carteChecklist(e) : null,
+    blocVaccins(e, contexte, redessiner),
+    blocRendezVous(e, contexte, redessiner),
+    e.a_naitre ? null : carteChecklist(e),
 
     titreSection('Médecin'),
     carteMedecin(e, infosActif)));
@@ -217,6 +229,8 @@ export default {
     if (id && action === 'modifier') return (await import('./modifier.js')).afficherModifier(zone, contexte, id);
     if (id && action === 'checklist') return (await import('./checklist.js')).afficherChecklist(zone, contexte, id);
     if (id && action === 'preparer') return (await import('./checklist.js')).afficherPreparer(zone, contexte, id);
+    if (id && action === 'vaccins') return (await import('./sante.js')).afficherVaccins(zone, contexte, id);
+    if (id && action === 'proposer') return (await import('./sante.js')).afficherProposer(zone, contexte, id);
     if (id) return suivre(zone, contexte, (racine, redessiner) => dessinerFiche(racine, contexte, id, redessiner));
     return suivre(zone, contexte, dessinerListe);
   },

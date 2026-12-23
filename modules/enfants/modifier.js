@@ -14,6 +14,7 @@ import {
   charger, etat, trouver, introuvable, texteErreur, aujourdhui, dansAnnees,
   ERREUR_CORRIGIBLE_ANS, DATE_PREVUE_MAX_ANS,
 } from './commun.js';
+import { recalerVaccins } from './sante.js';
 
 const CATEGORIE_MEDECINS = 'sante';   // catégorie des contacts proposée en premier
 
@@ -117,6 +118,7 @@ export async function afficherModifier(zone, contexte, id) {
       boutonEnregistrer.textContent = 'Enregistrer';
       return message(error ? texteErreur(error) : 'La fiche a changé sur l’autre téléphone : annule, puis recommence.', 'erreur');
     }
+    await recalerVaccins(contexte, e.id, e.naissance, naissance);
     Object.assign(e, donnees);
     signalerChangementAvatars();
     message('Fiche enregistrée ✅', 'succes');
