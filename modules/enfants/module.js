@@ -6,6 +6,8 @@
 //    #/enfants/<id>            la fiche : âge ou compte à rebours,
 //                              « Elle est née ! », médecin
 //    #/enfants/<id>/modifier   prénom, date, médecin (modifier.js)
+//    #/enfants/<id>/checklist  checklist de naissance (checklist.js)
+//    #/enfants/<id>/preparer   modèle à ajuster (checklist.js, modele.js)
 //
 //  Un enfant est « à naître » tant que la naissance n'est pas
 //  confirmée avec « Elle est née ! » : une date prévue dépassée ne
@@ -28,6 +30,7 @@ import {
   age, joursAvant, compteCourt, compteLong, dateLongue, aujourdhui, dansAnnees, nbsp,
   PILULE_ORANGE_JOURS, BOUTON_VISIBLE_JOURS,
 } from './commun.js';
+import { carteChecklist } from './checklist.js';
 
 /** Lien Waze (l'adresse seule si c'est « Nom · adresse »). */
 function lienWaze(adresse) {
@@ -191,6 +194,7 @@ function dessinerFiche(racine, contexte, id, redessiner) {
           h('span', { class: 'ip-detail-nom' }, 'Date de naissance'),
           h('span', { class: 'ip-detail-valeur' }, e.naissance ? dateLongue(e.naissance) : 'À ajouter avec «\u00a0Modifier\u00a0»')))),
     naissance ? naissance.element : null,
+    carteChecklist(e),
 
     titreSection('Médecin'),
     carteMedecin(e, infosActif)));
@@ -211,6 +215,8 @@ export default {
     arreterEcran();
     const [, id, action] = location.hash.replace(/^#\/?/, '').split('/');
     if (id && action === 'modifier') return (await import('./modifier.js')).afficherModifier(zone, contexte, id);
+    if (id && action === 'checklist') return (await import('./checklist.js')).afficherChecklist(zone, contexte, id);
+    if (id && action === 'preparer') return (await import('./checklist.js')).afficherPreparer(zone, contexte, id);
     if (id) return suivre(zone, contexte, (racine, redessiner) => dessinerFiche(racine, contexte, id, redessiner));
     return suivre(zone, contexte, dessinerListe);
   },

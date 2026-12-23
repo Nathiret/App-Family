@@ -37,6 +37,18 @@ export function dansAnnees(n) {
   d.setFullYear(d.getFullYear() + n);
   return versTexte(d);
 }
+/** « 2027-02-25 » décalé de n jours. */
+export function decaler(texte, n) {
+  const [a, m, j] = morceaux(texte);
+  return versTexte(new Date(a, m - 1, j + n));
+}
+/** « 14 janv. » (avec l'année si ce n'est pas celle en cours). */
+export function dateCourte(texte) {
+  const [a, m, j] = morceaux(texte);
+  const options = { day: 'numeric', month: 'short' };
+  if (a !== new Date().getFullYear()) options.year = 'numeric';
+  return new Date(a, m - 1, j).toLocaleDateString('fr-BE', options);
+}
 /** « jeudi 25 février 2027 », ou « 25 février 2027 » sans le jour de la semaine. */
 export function dateLongue(texte, avecJour = true) {
   const [a, m, j] = morceaux(texte);
@@ -101,15 +113,26 @@ export function compteLong(n) {
 //  Données
 // -------------------------------------------------------------
 const COLONNES = 'id, prenom, naissance, a_naitre, medecin_id, ordre, avatar';
-export const etat = { charge: false, enfants: [], contacts: [] };
+const COLONNES_LIGNES = 'id, enfant_id, section, titre, position, fait, tache_id, envoye_courses, cree_le';
+export const etat = { charge: false, enfants: [], contacts: [], membres: [], lignes: [], taches: new Map() };
 
 export async function charger({ supabase }) {
-  const [e, c, m] = await Promise.all([
+  const [e, c, m, l] = await Promise.all([
     supabase.from('enfants').select(COLONNES),
     supabase.from('contacts').select('id, nom, categorie, telephone1, telephone2, adresse'),
-    supabase.from('membres').select('id'),
+    supabase.from('membres').select('id, user_id, prenom_affiche'),
+    supabase.from('checklist_naissance').select(COLONNES_LIGNES),
   ]);
-  for (const r of [e, c, m]) if (r.error) throw r.error;
+  for (const r of [e, c, m, l]) if (r.error) throw r.error;
+  // Les tâches reliées à la checklist (date, personne, titre).
+  const ids = l.data.map((x) => x.tache_id).filter(Boolean);
+  const t = ids.length
+    ? await supabase.from('taches').select('id, titre, echeance, assigne_a').in('id', ids)
+    : { data: [] };
+  if (t.error) throw t.error;
+  etat.membres = m.data;
+  etat.lignes = l.data;
+  etat.taches = new Map(t.data.map((x) => [x.id, x]));
   etat.enfants = [...e.data]
     .sort((a, b) => (a.ordre - b.ordre) || a.prenom.localeCompare(b.prenom, 'fr'))
     // Même « rang » que sur le tableau de bord (couleur de fond de l'avatar), après les adultes.
@@ -192,7 +215,7 @@ export async function suivre(zone, contexte, dessiner) {
   const visibilite = () => { if (document.visibilityState === 'visible') bientot(); };
 
   const canal = supabase.channel('enfants');
-  for (const table of ['enfants', 'contacts']) {
+  for (const table of ['enfants', 'contacts', 'checklist_naissance', 'taches']) {
     canal.on('postgres_changes', { event: '*', schema: 'public', table }, bientot);
   }
   canal.subscribe((e) => {
