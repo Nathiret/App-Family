@@ -83,3 +83,20 @@ export const PEUT_ETRE_DEJA_LA = {
     'Tire-lait',
   ],
 };
+
+
+// =============================================================
+//  COURSES BÉBÉ — QUELQUES IDÉES
+// =============================================================
+//  Proposées (jamais cochées) tant qu'il y a peu d'articles
+//  habituels au rayon Bébé. Change, ajoute ou retire des lignes.
+// =============================================================
+export const IDEES_COURSES = [
+  'Couches',
+  'Lingettes',
+  'Sérum physiologique',
+  'Liniment',
+  'Cotons',
+  'Crème pour le change',
+  'Gel lavant bébé',
+];

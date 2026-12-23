@@ -5,12 +5,15 @@
 //    #/enfants                 une carte par enfant (âge ou J-n)
 //    #/enfants/<id>            la fiche : âge ou compte à rebours,
 //                              « Elle est née ! », vaccins,
-//                              rendez-vous, checklist, médecin
+//                              rendez-vous, croissance, checklist, médecin
 //    #/enfants/<id>/modifier   prénom, date, médecin (modifier.js)
 //    #/enfants/<id>/checklist  checklist de naissance (checklist.js)
 //    #/enfants/<id>/preparer   modèle à ajuster (checklist.js, modele.js)
 //    #/enfants/<id>/vaccins    tous ses vaccins (sante.js)
 //    #/enfants/<id>/proposer   calendrier officiel à ajuster (sante.js)
+//    #/enfants/<id>/croissance courbe et mesures (croissance.js)
+//    #/enfants/courses         articles bébé à envoyer aux Courses
+//    #/enfants/<id>/courses    (le même, ouvert depuis une fiche ; courses-bebe.js)
 //
 //  Un enfant est « à naître » tant que la naissance n'est pas
 //  confirmée avec « Elle est née ! » : une date prévue dépassée ne
@@ -35,6 +38,8 @@ import {
 } from './commun.js';
 import { carteChecklist } from './checklist.js';
 import { carteAnniversaire, blocVaccins, blocRendezVous, alerteVaccins, recalerVaccins } from './sante.js';
+import { blocCroissance } from './croissance.js';
+import { lienCoursesBebe } from './courses-bebe.js';
 
 /** Lien Waze (l'adresse seule si c'est « Nom · adresse »). */
 function lienWaze(adresse) {
@@ -67,7 +72,7 @@ function carteEnfant(e) {
     h('span', { class: 'ip-fleche', 'aria-hidden': 'true' }, '›'));
 }
 
-function dessinerListe(racine) {
+function dessinerListe(racine, contexte) {
   if (!etat.enfants.length) {
     racine.replaceChildren(h('div', { class: 'carte ip-vide' },
       h('p', { class: 'ip-vide-titre' }, 'Aucun enfant pour l’instant'),
@@ -77,6 +82,7 @@ function dessinerListe(racine) {
   }
   racine.replaceChildren(
     h('div', { class: 'en-cartes' }, etat.enfants.map(carteEnfant)),
+    h('div', {}, lienCoursesBebe(contexte)),
     h('a', { class: 'en-lien-avatars', href: '#/compte/avatars' }, 'Avatars et ajout d’un enfant ›'));
 }
 
@@ -206,10 +212,12 @@ function dessinerFiche(racine, contexte, id, redessiner) {
     e.a_naitre ? carteChecklist(e) : null,
     blocVaccins(e, contexte, redessiner),
     blocRendezVous(e, contexte, redessiner),
+    blocCroissance(e, contexte, redessiner),
     e.a_naitre ? null : carteChecklist(e),
 
     titreSection('Médecin'),
-    carteMedecin(e, infosActif)));
+    carteMedecin(e, infosActif),
+    lienCoursesBebe(contexte, e.id)));
   return naissance ? naissance.ouvert : null;
 }
 
@@ -226,12 +234,15 @@ export default {
     chargerStyle();
     arreterEcran();
     const [, id, action] = location.hash.replace(/^#\/?/, '').split('/');
+    if (id === 'courses') return (await import('./courses-bebe.js')).afficherCoursesBebe(zone, contexte);
+    if (id && action === 'courses') return (await import('./courses-bebe.js')).afficherCoursesBebe(zone, contexte, id);
+    if (id && action === 'croissance') return (await import('./croissance.js')).afficherCroissance(zone, contexte, id);
     if (id && action === 'modifier') return (await import('./modifier.js')).afficherModifier(zone, contexte, id);
     if (id && action === 'checklist') return (await import('./checklist.js')).afficherChecklist(zone, contexte, id);
     if (id && action === 'preparer') return (await import('./checklist.js')).afficherPreparer(zone, contexte, id);
     if (id && action === 'vaccins') return (await import('./sante.js')).afficherVaccins(zone, contexte, id);
     if (id && action === 'proposer') return (await import('./sante.js')).afficherProposer(zone, contexte, id);
     if (id) return suivre(zone, contexte, (racine, redessiner) => dessinerFiche(racine, contexte, id, redessiner));
-    return suivre(zone, contexte, dessinerListe);
+    return suivre(zone, contexte, (racine) => dessinerListe(racine, contexte));
   },
 };

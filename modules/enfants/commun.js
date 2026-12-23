@@ -124,18 +124,20 @@ const COLONNES = 'id, prenom, naissance, a_naitre, medecin_id, ordre, avatar';
 const COLONNES_VACCINS = 'id, enfant_id, nom, dose, modele, prevu_le, fait_le, evenement_id, cree_le';
 const COLONNES_EVENEMENTS = 'id, titre, categorie, pour_qui, enfants_ids, journee_entiere, date_debut, date_fin, heure_debut, heure_fin, lieu, repetition, repetition_fin, annee_naissance';
 const COLONNES_LIGNES = 'id, enfant_id, section, titre, position, fait, tache_id, envoye_courses, cree_le';
-export const etat = { charge: false, enfants: [], contacts: [], membres: [], lignes: [], taches: new Map(), vaccins: [], evenements: new Map() };
+const COLONNES_MESURES = 'id, enfant_id, jour, poids_g, taille_mm, perimetre_mm';
+export const etat = { charge: false, enfants: [], contacts: [], membres: [], lignes: [], taches: new Map(), vaccins: [], mesures: [], evenements: new Map() };
 
 export async function charger({ supabase }) {
-  const [e, c, m, l, v, r] = await Promise.all([
+  const [e, c, m, l, v, r, p] = await Promise.all([
     supabase.from('enfants').select(COLONNES),
     supabase.from('contacts').select('id, nom, categorie, telephone1, telephone2, adresse'),
     supabase.from('membres').select('id, user_id, prenom_affiche'),
     supabase.from('checklist_naissance').select(COLONNES_LIGNES),
     supabase.from('vaccins').select(COLONNES_VACCINS),
     supabase.from('evenements').select(COLONNES_EVENEMENTS).in('categorie', ['rendez-vous', 'anniversaire']),
+    supabase.from('mesures').select(COLONNES_MESURES),
   ]);
-  for (const x of [e, c, m, l, v, r]) if (x.error) throw x.error;
+  for (const x of [e, c, m, l, v, r, p]) if (x.error) throw x.error;
   // Les tâches reliées à la checklist (date, personne, titre).
   const ids = l.data.map((x) => x.tache_id).filter(Boolean);
   const t = ids.length
@@ -144,6 +146,7 @@ export async function charger({ supabase }) {
   if (t.error) throw t.error;
   const evenements = await avecRdvRelies(supabase, v.data, r.data, COLONNES_EVENEMENTS);
   etat.vaccins = v.data;
+  etat.mesures = p.data;
   etat.evenements = evenements;
   etat.membres = m.data;
   etat.lignes = l.data;
@@ -254,7 +257,7 @@ export async function suivre(zone, contexte, dessiner) {
   const visibilite = () => { if (document.visibilityState === 'visible') bientot(); };
 
   const canal = supabase.channel('enfants');
-  for (const table of ['enfants', 'contacts', 'checklist_naissance', 'taches', 'vaccins', 'evenements']) {
+  for (const table of ['enfants', 'contacts', 'checklist_naissance', 'taches', 'vaccins', 'mesures', 'evenements']) {
     canal.on('postgres_changes', { event: '*', schema: 'public', table }, bientot);
   }
   canal.subscribe((e) => {
